@@ -14,7 +14,7 @@ import {
   slotOptions, baseSlots, baseItemsFromPicks, defaultBasePicks, planProductIds, pastPicks, mealPlanOf, itemsFromMealPlan, perDose
 } from "./rotation.js";
 import {
-  dayEntries, dailyUseAll, daysLeft, productsInUse, MEALS, mealTimes, mealLabel, extraMeal, extraMeals, historyGroups, extraAmount, autoTakeList
+  dayEntries, dailyUseAll, daysLeft, productsInUse, cyclePace, MEALS, mealTimes, mealLabel, extraMeal, extraMeals, historyGroups, extraAmount, autoTakeList
 } from "./schedule.js";
 
 const DAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -329,14 +329,25 @@ async function runAutoFill() {
 }
 
 function cycleProgress(cycle, today) {
-  const use = familyUse();
   const items = cycle.items || [];
   const main = items.find((it) => it.meal === "lunch" && it.productId) || items.find((it) => it.productId) || null;
-  const day = today - cycle.startDay + 1;
-  if (!main) return { day, main: null, daysLeft: null };
-  const left = invCount(main.productId);
-  const dl = left === null ? null : daysLeft(Math.max(0, left), use[main.productId]);
-  return { day, main, daysLeft: dl, endDay: dl === null ? null : today + dl };
+  if (!main) return { day: today - cycle.startDay + 1, main: null, daysLeft: null };
+  const pid = main.productId;
+  const mine = dailyUseAll({ cycle, extras: state.items })[pid] || 0;
+  const p = productById(pid);
+  const pace = cyclePace({
+    mode: (state.settings && state.settings.cyclePace) || "stock",
+    startDay: cycle.startDay, today, count: invCount(pid), bottle: p && p.count,
+    myUse: mine, familyUse: familyUse()[pid] || mine
+  });
+  return { ...pace, main };
+}
+
+async function setCyclePace(mode) {
+  try {
+    await setDoc(settingsRef(), { cyclePace: mode, updatedAt: serverTimestamp() }, { merge: true });
+    toast(mode === "fixed" ? "1인 기준: 한 사람이 한 통 먹는 기간으로 사이클을 계산해요." : "재고 기준: 통이 빌 때까지로 사이클을 계산해요.");
+  } catch (e) { fail(e); }
 }
 
 // ---------- products ----------
@@ -491,10 +502,23 @@ function renderRotation() {
   const st = cycleProgress(cycle, today);
   const use = familyUse();
   const mainName = st.main ? (productById(st.main.productId)?.name || st.main.label) : "";
-  const ending = st.daysLeft === null ? ""
-    : st.daysLeft <= 0
+  const paceMode = (state.settings && state.settings.cyclePace) || "stock";
+  let ending = "";
+  if (st.mode === "fixed") {
+    ending = st.daysLeft <= 0
+      ? `<div class="cy-alert">1인 기준 ${st.length}일이 지났어요. 다음 사이클을 시작하세요.</div>`
+      : `<p class="mc-note">1인 기준 ${st.length}일 사이클 · ${st.day}일째 · 약 ${st.daysLeft}일 남았어요<br>${fmtDay(st.endDay)}에 다음 사이클로 넘어가요</p>`;
+    if (st.short > 0 && st.daysLeft > 0) {
+      ending += `<div class="cy-alert warn">${st.shared ? "Family가 같이 먹어서 " : ""}끝까지 먹으려면 ${esc(mainName)} ${st.short}개(약 ${st.bottlesNeeded}통)가 더 필요해요.
+        <button type="button" class="btn-small primary" data-restock="${esc(st.main.productId)}">새 통 추가</button></div>`;
+    }
+  } else if (st.daysLeft !== null) {
+    ending = st.daysLeft <= 0
       ? `<div class="cy-alert">${esc(mainName)}이(가) 다 떨어졌어요. 다음 사이클을 시작하세요.</div>`
-      : `<p class="mc-note">${esc(mainName)} 기준 약 ${st.daysLeft}일 남았어요<br>${fmtDay(st.endDay)}쯤 다음 사이클로 넘어가요</p>`;
+      : `<p class="mc-note">${esc(mainName)} 기준 약 ${st.daysLeft}일 남았어요${state.family ? " (Family 같이 먹는 양 포함)" : ""}<br>${fmtDay(st.endDay)}쯤 다음 사이클로 넘어가요</p>`;
+  }
+  ending += `<div class="pace-row"><span class="mini">사이클 기간</span>
+    <div class="seg" role="group" aria-label="사이클 기간"><button type="button" class="${paceMode === "stock" ? "on" : ""}" data-pace="stock">재고 기준</button><button type="button" class="${paceMode === "fixed" ? "on" : ""}" data-pace="fixed">1인 기준</button></div></div>`;
   const base = cycle.base;
   const planned = plan ? plan.methods.find((x) => x.id === cycle.methodId) : null;
   const cur = planned ? { title: planned.title, subtitle: planned.subtitle } : { title: cycle.title, subtitle: cycle.subtitle };
@@ -2561,6 +2585,8 @@ function wire() {
     if (handleEditorClick(e) || handleSetupClick(e) || handleRestockClick(e) || handleSetClick(e) || handleMealEditClick(e)) return;
     const me = e.target.closest("[data-meal-edit]");
     if (me) { openMealEdit(me.dataset.mealEdit); return; }
+    const pace = e.target.closest("[data-pace]");
+    if (pace) { setCyclePace(pace.dataset.pace); return; }
     const t = e.target.closest(".meal-chip,[data-take-all],[data-take-section],#autoToggle,#autoSet,[data-take],[data-skip],[data-undo],[data-edit-item],[data-adopt],[data-edit-product],[data-close-sheet],[data-delete-item],[data-delete-product],[data-photo-clear],[data-import-remove],.day-chip,#importParse,#importSave,#rotEdit,#rotStart,#cyStock,#cyNext,#cyReset,#cyConfirm,[data-restock],[data-goto],[data-pick-product],[data-inv-edit],[data-inv-delete],[data-reset-open],#resetConfirm");
     if (!t) return;
     if (t.classList.contains("meal-chip")) {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  dayEntries, dailyUseAll, daysLeft, productsInUse, historyGroups, weekStart, monthKey, isoDow, DEFAULT_MEAL_TIMES, autoTakeList, mealTimes, extraMeal, extraMeals
+  dayEntries, dailyUseAll, daysLeft, productsInUse, historyGroups, weekStart, monthKey, isoDow, DEFAULT_MEAL_TIMES, autoTakeList, mealTimes, extraMeal, extraMeals, cyclePace
 } from "../src/schedule.js";
 
 const DAY = 20784; // 2026-11-27, a Friday
@@ -134,4 +134,24 @@ test("a single meal keeps the old key", () => {
   assert.deepEqual(dayEntries({ cycle: null, extras: [it], day: DAY }).map((e) => e.key), ["ex-s"]);
   assert.deepEqual(extraMeals({ meal: "dinner" }), ["dinner"]);
   assert.deepEqual(extraMeals({ meals: [] , timeMinutes: 13 * 60 }), ["lunch"]);
+});
+
+test("cyclePace: 재고 기준 follows the shared bottle, 1인 기준 keeps the cycle length", () => {
+  const base = { startDay: DAY, today: DAY + 4, count: 20, bottle: 30, myUse: 1 };
+  // two people on one 30-cap bottle, day 5, 20 left
+  const stock = cyclePace({ ...base, mode: "stock", familyUse: 2 });
+  assert.deepEqual([stock.mode, stock.day, stock.daysLeft, stock.endDay], ["stock", 5, 10, DAY + 14]);
+  const fixed = cyclePace({ ...base, mode: "fixed", familyUse: 2 });
+  assert.equal(fixed.length, 30);
+  assert.equal(fixed.daysLeft, 26);
+  assert.equal(fixed.endDay, DAY + 30);
+  assert.equal(fixed.short, 32);          // 26 days × 2 a day = 52 needed, 20 on hand
+  assert.equal(fixed.bottlesNeeded, 2);
+  assert.equal(fixed.shared, true);
+  // alone, 1인 기준 needs nothing extra
+  assert.equal(cyclePace({ ...base, mode: "fixed", familyUse: 1, count: 26 }).short, 0);
+  // unknown bottle size falls back to 재고 기준
+  assert.equal(cyclePace({ ...base, mode: "fixed", bottle: null, familyUse: 2 }).mode, "stock");
+  // past the end
+  assert.equal(cyclePace({ ...base, mode: "fixed", today: DAY + 40, familyUse: 1 }).daysLeft, 0);
 });

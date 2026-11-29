@@ -441,3 +441,9 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .set-edit-row.skipped .mc-note{margin:6px 2px 0}
 .me-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .me-choices .mini{margin-right:2px}
+
+/* 사이클 기간 */
+.pace-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px}
+.cy-alert.warn{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--warn-soft);color:var(--warn);flex-wrap:wrap}
+.cy-actions{flex-wrap:wrap}
+.cy-actions .btn-small{white-space:nowrap}

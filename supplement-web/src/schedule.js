@@ -170,3 +170,20 @@ export function autoTakeList({ cycle, extras, fromDay, toDay, logged }) {
   }
   return out;
 }
+
+// How long the current cycle runs.
+//  "stock" (재고 기준): until the shared bottle is empty, at everyone's combined pace.
+//  "fixed" (1인 기준): as long as one bottle lasts one person; if the family eats from
+//  the same bottle, say how many more are needed to finish it.
+export function cyclePace({ mode, startDay, today, count, bottle, myUse, familyUse }) {
+  const day = today - startDay + 1;
+  const stockDays = typeof count === "number" && familyUse > 0 ? Math.max(0, Math.floor(count / familyUse)) : null;
+  if (mode !== "fixed" || !(bottle > 0) || !(myUse > 0)) {
+    return { mode: "stock", day, daysLeft: stockDays, endDay: stockDays === null ? null : today + stockDays };
+  }
+  const length = Math.max(1, Math.floor(bottle / myUse));
+  const daysLeft = Math.max(0, length - day + 1);
+  const need = Math.ceil((familyUse || myUse) * daysLeft);
+  const short = typeof count === "number" ? Math.max(0, need - Math.max(0, count)) : 0;
+  return { mode: "fixed", day, length, daysLeft, endDay: startDay + length, stockDays, short, bottlesNeeded: short ? Math.ceil(short / bottle) : 0, shared: (familyUse || 0) > myUse };
+}

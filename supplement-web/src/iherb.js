@@ -208,7 +208,7 @@ export function iherbSearchUrl(name) {
 export function describeAmount(p) {
   const parts = [];
   if (p.dose) parts.push(p.dose);
-  if (p.count) parts.push(p.count + (p.form || "개"));
+  if (p.count) parts.push(p.count + "개");
   else if (p.volume) parts.push(p.volume);
   return parts.join(" · ");
 }

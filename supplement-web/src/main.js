@@ -132,9 +132,10 @@ function entryName(e) {
   return (it && it.name) || e.label || "이름 없음";
 }
 
-function unitOf(pid) {
-  const p = pid ? productById(pid) : null;
-  return (p && p.form) || "개";
+// Every dose is counted in 개 (softgel, veggie capsule, tablet ... all the same to the eye).
+function unitOf() { return "개"; }
+function unitize(text) {
+  return String(text || "").replace(/(베지\s?캡슐|비건\s?캡슐|베지캡|소프트젤|캡슐|타블렛|정|구미|츄어블|로젠지|포)/g, "개");
 }
 
 function fmtNum(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
@@ -452,7 +453,7 @@ function slotHtml(slot) {
       }).join("")
     : `<span class="opt-missing">연결된 제품이 없어요${isAdmin() ? " — 사이클 구성 편집에서 골라주세요" : ""}</span>`;
   return `<div class="slot">
-    <div class="slot-head"><span class="slot-label">${esc(slot.label)}</span>${choose ? `<span class="chip pick">${opts.length}개 중 택1</span>` : ""}<span class="slot-amount">${esc(slot.amount || "")}</span></div>
+    <div class="slot-head"><span class="slot-label">${esc(slot.label)}</span>${choose ? `<span class="chip pick">${opts.length}개 중 택1</span>` : ""}<span class="slot-amount">${esc(unitize(slot.amount))}</span></div>
     <div class="opts${choose ? " scroll" : ""}">${cards}</div>
   </div>`;
 }
@@ -470,7 +471,7 @@ function itemRows(items, use) {
     const left = raw === null ? null : Math.max(0, raw);
     const dl = left === null ? null : daysLeft(left, use[it.productId]);
     const low = dl !== null && dl < LOW_DAYS;
-    return `<div class="cy-item"><div class="cy-label">${esc(it.label)}<span class="slot-amount">${esc(it.amount)}</span></div>
+    return `<div class="cy-item"><div class="cy-label">${esc(it.label)}<span class="slot-amount">${esc(unitize(it.amount))}</span></div>
       ${productRow(it.productId, left === null ? "" : `<span class="cy-left${low ? " low" : ""}">재고 ${left}개</span>`)}</div>`;
   }).join("");
 }
@@ -613,7 +614,7 @@ function renderMealEdit() {
       }).join("")}</div>` : ""}
       ${r.skip ? `<p class="mc-note">안 먹어요 — 오늘 탭·재고·알림에서 빠져요.</p>` : `<div class="set-edit-fields">
         <div class="meal-pick small">${MEALS.map((m) => `<button type="button" class="set-meal ${r.meals.includes(m.key) ? "on" : ""}" data-me-meal="${i}" data-meal="${m.key}" aria-pressed="${r.meals.includes(m.key)}">${m.label}</button>`).join("")}</div>
-        <label class="mini">한 번에 <input type="number" min="0.5" step="0.5" inputmode="decimal" data-me-dose="${i}" value="${esc(r.dose)}"> ${esc((r.amount || "").replace(/\d+(?:\.\d+)?/, "").trim() || unitOf(r.productId))}</label>
+        <label class="mini">한 번에 <input type="number" min="0.5" step="0.5" inputmode="decimal" data-me-dose="${i}" value="${esc(r.dose)}"> ${esc(unitize((r.amount || "").replace(/\d+(?:\.\d+)?/, "").trim()) || "개")}</label>
       </div>`}
     </div>`).join("")}
     <div class="me-quick">
@@ -732,7 +733,7 @@ function slotPicker(slot, key) {
   }).join("");
   return `<div class="slot cy-slot${excluded ? " excluded" : ""}${multi && cur === "" ? " need" : ""}" data-slot="${key}">
     <div class="slot-head"><span class="slot-label">${esc(slot.label)}</span>${multi && !excluded ? `<span class="chip pick">${opts.length}개 중 택1</span>` : ""}
-      ${meals ? `<span class="chip meals">${meals.map((m) => MEAL_NAMES[m]).join("·")}</span>` : ""}<span class="slot-amount">${esc(slot.amount || "")}</span>
+      ${meals ? `<span class="chip meals">${meals.map((m) => MEAL_NAMES[m]).join("·")}</span>` : ""}<span class="slot-amount">${esc(unitize(slot.amount))}</span>
       <button type="button" class="link-btn" data-cy-exclude="${key}">${excluded ? "다시 넣기" : "빼기"}</button></div>
     ${!excluded && eatenCount ? `<p class="mc-note eaten-note">지난번에 먹은 건 표시해뒀어요. ${eatenCount < opts.length ? "이번엔 다른 걸 골라보세요." : "모두 한 번씩 먹었어요."}</p>` : ""}
     ${excluded ? `<p class="mc-note">안 먹어요</p>` : `<div class="opts">${optBtns}</div>`}
@@ -908,7 +909,7 @@ function renderRotationEditor() {
   const slotEditor = (slot, mi, meal, si) => `<div class="ps" data-m="${mi}" data-meal="${meal}" data-s="${si}">
       <div class="ps-row">
         <input data-ps="label" value="${esc(slot.label)}" placeholder="칸 이름 (예: 발효효소)" aria-label="칸 이름">
-        <input data-ps="amount" class="ps-amount" value="${esc(slot.amount || "")}" placeholder="1캡슐" aria-label="양">
+        <input data-ps="amount" class="ps-amount" value="${esc(slot.amount || "")}" placeholder="1개" aria-label="양">
         <button type="button" class="rot-del" data-ps-del aria-label="칸 삭제">✕</button>
       </div>
       ${mi === "base" ? `<div class="ps-meals">${["lunch", "dinner"].map((meal) => `<label class="check"><input type="checkbox" data-ps-meal="${meal}"${slot.meals.includes(meal) ? " checked" : ""}> ${meal === "lunch" ? "점심" : "저녁"}</label>`).join("")}</div>` : ""}

@@ -111,52 +111,69 @@
       </section>
 
       <section class="panel" data-panel="me" hidden>
-        <div class="me-card">
-          <div class="me-row"><strong>곧 떨어지는 제품</strong><span class="chip low" id="lowCount"></span></div>
-          <p class="hint">재고가 10일 치도 안 남은 제품이에요. 눌러서 아이허브에서 바로 주문하세요.</p>
-          <div id="lowStock"></div>
-        </div>
-        <div class="me-card">
-          <div class="me-row"><strong>히스토리</strong>
-            <div class="seg" role="group" aria-label="기간">
+        <details class="me-card me-fold" data-me-fold="low">
+          <summary class="me-sum"><strong>곧 떨어지는 제품</strong><span class="me-sub" id="sumLow"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body">
+            <p class="hint">재고가 10일 치도 안 남은 제품이에요. 눌러서 아이허브에서 바로 주문하세요.</p>
+            <div id="lowStock"></div>
+          </div>
+        </details>
+        <details class="me-card me-fold" data-me-fold="history">
+          <summary class="me-sum"><strong>히스토리</strong><span class="me-sub" id="sumHistory"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body">
+            <div class="seg hist-seg" role="group" aria-label="기간">
               <button type="button" class="on" data-history="day">일별</button><button type="button" data-history="week">주별</button><button type="button" data-history="month">월별</button>
             </div>
+            <div id="historyList"></div>
           </div>
-          <div id="historyList"></div>
-        </div>
-        <div class="me-card">
-          <div class="me-name" id="meName"></div>
-          <div class="me-email" id="meEmail"></div>
-          <div class="nick-row">
-            <label for="nickInput">닉네임</label>
-            <input id="nickInput" maxlength="20" autocomplete="nickname">
-            <button id="nickSave" class="btn-small" type="button">저장</button>
+        </details>
+        <details class="me-card me-fold" data-me-fold="profile">
+          <summary class="me-sum"><strong>내 프로필</strong><span class="me-sub" id="sumProfile"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body">
+            <div class="me-name" id="meName"></div>
+            <div class="me-email" id="meEmail"></div>
+            <div class="nick-row">
+              <label for="nickInput">닉네임</label>
+              <input id="nickInput" maxlength="20" autocomplete="nickname">
+              <button id="nickSave" class="btn-small" type="button">저장</button>
+            </div>
+            <p class="hint nick-hint">Family에게 이 이름으로 보여요.</p>
+            <div class="me-role" id="meRole"></div>
+            <button id="claimAdmin" class="btn-primary" type="button" hidden>내가 관리자 하기 (처음 한 번만)</button>
           </div>
-          <p class="hint nick-hint">Family에게 이 이름으로 보여요.</p>
-          <div class="me-role" id="meRole"></div>
-          <button id="claimAdmin" class="btn-primary" type="button" hidden>내가 관리자 하기 (처음 한 번만)</button>
-        </div>
-        <div class="me-card" id="familyCard"></div>
-        <div class="me-card">
-          <div class="me-row"><strong>복용 시간</strong></div>
-          <p class="hint">영양제를 먹는 아침·점심·저녁 시간이에요. 오늘 탭 순서와 알림이 이 시간을 따라가요.</p>
-          <div id="mealTimes" class="meal-times"></div>
-        </div>
-        <div class="me-card">
-          <div class="me-row"><div><strong>복용 알림</strong><div class="hint" id="notifyState"></div></div>
-            <button id="notifyBtn" class="btn-small" type="button">알림 켜기</button></div>
-        </div>
-        <div class="footnote">
-          <strong>홈 화면에 앱처럼 설치하기</strong>
-          <ol>
-            <li>안드로이드 크롬: 오른쪽 위 ⋮ → "홈 화면에 추가" 또는 "앱 설치"</li>
-            <li>아이폰 사파리: 아래 공유 버튼 → "홈 화면에 추가"</li>
-          </ol>
-          <strong>알아두세요</strong>
-          <ol>
-            <li>복용 알림은 앱을 닫아도 와요. 아이폰은 홈 화면에 추가한 앱에서만 받을 수 있어요.</li>
-          </ol>
-        </div>
+        </details>
+        <details class="me-card me-fold" data-me-fold="family">
+          <summary class="me-sum"><strong>Family</strong><span class="me-sub" id="sumFamily"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body" id="familyCard"></div>
+        </details>
+        <details class="me-card me-fold" data-me-fold="times">
+          <summary class="me-sum"><strong>복용 시간</strong><span class="me-sub" id="sumTimes"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body">
+            <p class="hint">영양제를 먹는 아침·점심·저녁 시간이에요. 오늘 탭 순서와 알림이 이 시간을 따라가요.</p>
+            <div id="mealTimes" class="meal-times"></div>
+          </div>
+        </details>
+        <details class="me-card me-fold" data-me-fold="notify">
+          <summary class="me-sum"><strong>복용 알림</strong><span class="me-sub" id="sumNotify"></span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body">
+            <div class="me-row"><div class="hint" id="notifyState"></div>
+              <button id="notifyBtn" class="btn-small" type="button">알림 켜기</button></div>
+          </div>
+        </details>
+        <details class="me-card me-fold" data-me-fold="help">
+          <summary class="me-sum"><strong>도움말</strong><span class="me-sub">앱 설치 · 알아두세요</span><span class="fold-icon" aria-hidden="true"></span></summary>
+          <div class="me-body footnote">
+            <strong>홈 화면에 앱처럼 설치하기</strong>
+            <ol>
+              <li>안드로이드 크롬: 오른쪽 위 ⋮ → "홈 화면에 추가" 또는 "앱 설치"</li>
+              <li>아이폰 사파리: 아래 공유 버튼 → "홈 화면에 추가"</li>
+            </ol>
+            <strong>알아두세요</strong>
+            <ol>
+              <li>복용 알림은 앱을 닫아도 와요. 아이폰은 홈 화면에 추가한 앱에서만 받을 수 있어요.</li>
+            </ol>
+          </div>
+        </details>
         <button id="logout" class="btn-secondary wide" type="button">로그아웃</button>
       </section>
 

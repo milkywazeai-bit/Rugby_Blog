@@ -1292,8 +1292,6 @@ async function saveStock(form) {
 // ----- running low (내 정보) -----
 function renderLowStock() {
   const list = inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < LOW_DAYS);
-  $("#lowCount").textContent = list.length ? `${list.length}개` : "";
-  $("#lowCount").hidden = !list.length;
   $("#lowStock").innerHTML = list.length ? list.map((r) => {
     const p = productById(r.pid);
     const url = p ? safeIherbUrl(p.url, productLabel(p)) : iherbSearchUrl("");
@@ -1828,15 +1826,13 @@ function renderFamily() {
   if (!state.familyLoaded) { box.innerHTML = `<p class="mc-note">불러오는 중이에요…</p>`; return; }
   const f = state.family;
   if (!f) {
-    box.innerHTML = `<div class="me-row"><strong>Family</strong></div>
-      <p class="hint">Family를 만들면 <strong>재고를 하나로 합쳐서</strong> 같이 써요. 누가 완료를 눌러도 같은 재고에서 빠지고, 오늘 탭에서 서로 먹었는지 볼 수 있어요. 먹는 스케줄은 각자 따로예요.</p>
+    box.innerHTML = `<p class="hint">Family를 만들면 <strong>재고를 하나로 합쳐서</strong> 같이 써요. 누가 완료를 눌러도 같은 재고에서 빠지고, 오늘 탭에서 서로 먹었는지 볼 수 있어요. 먹는 스케줄은 각자 따로예요.</p>
       <div class="fam-form"><input id="famName" maxlength="30" placeholder="Family 이름 (예: 우리집)" aria-label="Family 이름"><button type="button" class="btn-small primary" id="famCreate">Family 만들기</button></div>
       <div class="fam-form"><input id="famCode" maxlength="6" placeholder="초대 코드 6자리" aria-label="초대 코드" autocapitalize="characters" autocomplete="off"><button type="button" class="btn-small" id="famJoin">들어가기</button></div>`;
     return;
   }
   const names = f.names || {};
-  box.innerHTML = `<div class="me-row"><strong>Family · ${esc(f.name || "우리집")}</strong><span class="chip">${(f.members || []).length}명</span></div>
-    <div class="fam-members">${(f.members || []).map((uid) => `<span class="chip ${uid === state.user.uid ? "taken" : ""}">${esc(names[uid] || "멤버")}${uid === state.user.uid ? " (나)" : ""}</span>`).join("")}</div>
+  box.innerHTML = `<div class="fam-members">${(f.members || []).map((uid) => `<span class="chip ${uid === state.user.uid ? "taken" : ""}">${esc(names[uid] || "멤버")}${uid === state.user.uid ? " (나)" : ""}</span>`).join("")}</div>
     <p class="hint">Family 재고를 같이 써요. 아래 코드를 알려주면 내 정보 → Family에서 넣고 들어올 수 있어요.</p>
     <div class="fam-code"><span id="famCodeText">${esc(f.code || "")}</span><button type="button" class="btn-small" id="famCopy">코드 복사</button>${navigator.share ? `<button type="button" class="btn-small" id="famShare">공유</button>` : ""}</div>
     <button type="button" class="btn-danger-text" id="famLeave">Family에서 나가기</button>`;
@@ -1932,6 +1928,39 @@ function renderMe() {
   renderMealTimes();
   renderNotify();
   renderFamily();
+  renderMeSummaries();
+}
+
+// 내 정보 sections are folded; the title line says the gist of each.
+function renderMeSummaries() {
+  const low = inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < LOW_DAYS).length;
+  $("#sumLow").textContent = low ? `${low}개` : "없음";
+  $("#sumLow").classList.toggle("warn", !!low);
+  $("#sumProfile").textContent = myName();
+  const f = state.family;
+  $("#sumFamily").textContent = !state.familyLoaded ? "" : f ? `${f.name || "우리집"} · ${(f.members || []).length}명` : "없음";
+  const t = mealTimes(state.settings);
+  $("#sumTimes").textContent = MEALS.map((m) => fmtTime(t[m.key])).join(" · ");
+  $("#sumNotify").textContent = notifyOn() ? (localStorage.getItem("push") ? "켜짐 (앱 닫아도)" : "켜짐") : "꺼짐";
+  const hs = historySummary();
+  $("#sumHistory").textContent = hs;
+}
+
+function historySummary() {
+  const today = epochDay();
+  const week = Object.entries(state.logs).filter(([k, v]) => v === "TAKEN" && parseInt(k, 10) > today - 7).length;
+  return week ? `최근 7일 ${week}회 먹음` : "";
+}
+
+const ME_FOLD_KEY = "meOpen";
+function restoreMeFolds() {
+  let open = [];
+  try { open = JSON.parse(localStorage.getItem(ME_FOLD_KEY) || "[]"); } catch { open = []; }
+  document.querySelectorAll("[data-me-fold]").forEach((d) => { d.open = open.includes(d.dataset.meFold); });
+}
+function saveMeFolds() {
+  const open = [...document.querySelectorAll("[data-me-fold]")].filter((d) => d.open).map((d) => d.dataset.meFold);
+  try { localStorage.setItem(ME_FOLD_KEY, JSON.stringify(open)); } catch { /* private mode */ }
 }
 
 function renderMealTimes() {
@@ -2575,7 +2604,13 @@ function wire() {
   document.addEventListener("change", (e) => {
     if (e.target.matches && e.target.matches("[data-meal-time]")) saveMealTime(e.target);
   });
+  restoreMeFolds();
   document.addEventListener("toggle", (e) => {
+    if (e.target.dataset && e.target.dataset.meFold) {
+      saveMeFolds();
+      if (e.target.open && e.target.dataset.meFold === "history") loadHistory();
+      return;
+    }
     const key = e.target.dataset && e.target.dataset.fold;
     if (!key || $("#productSearch").value.trim()) return;
     if (e.target.open) openFolds.add(key); else openFolds.delete(key);

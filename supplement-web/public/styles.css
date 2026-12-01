@@ -447,3 +447,15 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .cy-alert.warn{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--warn-soft);color:var(--warn);flex-wrap:wrap}
 .cy-actions{flex-wrap:wrap}
 .cy-actions .btn-small{white-space:nowrap}
+
+/* 내 정보 folds */
+.me-fold{padding:0;gap:0}
+.me-fold > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.me-fold > summary::-webkit-details-marker{display:none}
+.me-sum{display:flex;align-items:center;gap:10px;padding:15px 16px}
+.me-sum strong{font-weight:700;letter-spacing:-.02em;flex-shrink:0}
+.me-sub{flex:1;min-width:0;text-align:right;font-size:.82rem;color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-sub.warn{color:var(--warn);font-weight:700}
+.me-body{display:flex;flex-direction:column;gap:6px;padding:0 16px 16px}
+.me-body.footnote{margin:0}
+.hist-seg{align-self:flex-start;margin-bottom:6px}

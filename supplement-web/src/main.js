@@ -2537,7 +2537,7 @@ function checkReminders() {
 }
 
 async function showReminder(title, body, tag) {
-  const opts = { body, tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
+  const opts = { body, tag, icon: "icons/icon-192.png", badge: "icons/badge-96.png" };
   try {
     const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
     if (reg) { await reg.showNotification(title, opts); return; }

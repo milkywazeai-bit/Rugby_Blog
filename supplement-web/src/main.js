@@ -9,12 +9,13 @@ import { parseIherbLinks, findUnsupportedLinks, iherbSearchUrl, describeAmount, 
 import { compressPhoto, isSafePhoto } from "./photo.js";
 import { vapidPublicKey } from "./config.js";
 import { parseShot, photoRect, matchProduct } from "./shot.js";
+import { mealOfKey, dayStats, dayLevel, streak, weekRates, productConsistency, monthGrid } from "./history.js";
 import {
   defaultPlan, validPlan, methodIndexOf, nextCycle, dailyUse, remaining, cycleStatus, itemsFromPicks, defaultPicks,
   slotOptions, baseSlots, baseItemsFromPicks, defaultBasePicks, planProductIds, pastPicks, mealPlanOf, itemsFromMealPlan, perDose
 } from "./rotation.js";
 import {
-  dayEntries, dailyUseAll, daysLeft, productsInUse, cyclePace, MEALS, mealTimes, mealLabel, extraMeal, extraMeals, historyGroups, extraAmount, autoTakeList
+  dayEntries, dailyUseAll, daysLeft, productsInUse, cyclePace, MEALS, mealTimes, mealLabel, extraMeal, extraMeals, extraAmount, autoTakeList
 } from "./schedule.js";
 
 const DAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -1303,8 +1304,7 @@ function renderLowStock() {
 }
 
 // ----- history (내 정보) -----
-const historyState = { by: "day", logs: null, loading: false, loadedAt: 0 };
-const HISTORY_LIMIT = { day: 14, week: 8, month: 6 };
+const historyState = { logs: null, loading: false, loadedAt: 0 };
 
 async function loadHistory(force = false) {
   if (!state.user || historyState.loading) return;
@@ -1332,47 +1332,143 @@ async function loadHistory(force = false) {
   renderHistory();
 }
 
-function historyLabel(by, key) {
-  if (by === "month") return `${Math.floor(key / 100)}년 ${key % 100}월`;
-  const d = new Date(key * 86400000);
-  const md = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
-  if (by === "week") {
-    const end = new Date((key + 6) * 86400000);
-    return `${md} ~ ${end.getUTCMonth() + 1}월 ${end.getUTCDate()}일`;
-  }
+// ----- 히스토리: 🔥 숫자 요약 · 📅 달력 · 🧬 사이클 타임라인 · 📊 월별 제품별 꾸준함 -----
+const histView = { ym: null, sel: null, mode: "day" };
+
+function histData() {
   const today = epochDay();
-  const rel = key === today ? " · 오늘" : key === today - 1 ? " · 어제" : "";
-  return `${md} (${"일월화수목금토"[d.getUTCDay()]})${rel}`;
+  const times = mealTimes(state.settings);
+  const entriesFor = (d) => dayEntries({ cycle: state.cycle, extras: state.items, day: d, times });
+  // Today comes from the live snapshot so the calendar moves as you tap 완료.
+  const past = (historyState.logs || []).filter((l) => l.day !== today);
+  const todayLogs = Object.entries(state.logs)
+    .filter(([k]) => parseInt(k, 10) === today)
+    .map(([k, status]) => {
+      const key = k.slice(String(today).length + 1);
+      const e = entriesFor(today).find((x) => x.key === key);
+      return { day: today, key, status, productId: e ? e.productId : null, name: e ? entryName(e) : "" };
+    });
+  const logs = [...past, ...todayLogs];
+  const c = state.cycle;
+  const starts = [];
+  if (c) {
+    for (const h of c.history || []) if (typeof h.startDay === "number") starts.push(h.startDay);
+    starts.push(c.startDay);
+  }
+  const firstDay = Math.min(today, ...logs.map((l) => l.day), ...starts, ...state.items.map((it) => it.createdDay || today));
+  const stats = dayStats({ logs, expectedFor: (d) => entriesFor(d).map((e) => e.key), from: Math.max(firstDay, today - 190), to: today });
+  return { today, logs, stats, firstDay, entriesFor };
 }
 
+function cycleTimeline() {
+  const c = state.cycle;
+  if (!c) return [];
+  const code = (h) => {
+    const i = state.plan ? state.plan.methods.findIndex((m) => m.id === h.methodId) : -1;
+    return `${i === -1 ? "?" : i + 1}-${h.round || 1}`;
+  };
+  const rows = (c.history || []).map((h) => ({ code: code(h), title: h.title, from: h.startDay, to: h.endDay, pids: h.productIds || [] }));
+  rows.push({ code: code(c), title: c.title, from: c.startDay, to: null, pids: [...new Set((c.items || []).map((it) => it.productId))], now: true });
+  return rows.filter((r) => typeof r.from === "number");
+}
+
+const fmtMD = (d) => { const x = new Date(d * 86400000); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}`; };
+const pct = (r) => `${Math.round(r * 100)}%`;
+
 function renderHistory() {
-  document.querySelectorAll("[data-history]").forEach((b) => b.classList.toggle("on", b.dataset.history === historyState.by));
   const box = $("#historyList");
   if (!historyState.logs) {
     box.innerHTML = `<p class="mc-note">${historyState.loading || !state.logsLoaded ? "불러오는 중이에요…" : ""}</p>`;
     return;
   }
-  const by = historyState.by;
-  const groups = historyGroups(historyState.logs, by).slice(0, HISTORY_LIMIT[by]);
-  if (!groups.length) {
-    box.innerHTML = `<p class="mc-note">아직 기록이 없어요. 오늘 탭에서 완료를 누르면 여기에 쌓여요.</p>`;
-    return;
+  const { today, logs, stats, firstDay, entriesFor } = histData();
+  const t0 = new Date(today * 86400000);
+  if (!histView.ym) histView.ym = [t0.getUTCFullYear(), t0.getUTCMonth() + 1];
+  if (histView.sel === null) histView.sel = today;
+  const [y, m] = histView.ym;
+
+  // ① 숫자 요약
+  const st = streak(stats, today, firstDay);
+  const w = weekRates(stats, today, firstDay);
+  const diff = w.rate !== null && w.prev !== null ? Math.round((w.rate - w.prev) * 100) : null;
+  const top = `<div class="hist-top">
+    <div class="hist-stat"><span class="big">🔥 ${st}일</span><span>연속 다 챙김</span></div>
+    <div class="hist-stat"><span class="big">${w.rate === null ? "—" : pct(w.rate)}</span><span>최근 7일 복용률${diff === null || diff === 0 ? "" : ` <b class="${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"}${Math.abs(diff)}%</b>`}</span></div>
+  </div>`;
+
+  // ② 달력
+  const g = monthGrid(y, m);
+  const starts = new Map(cycleTimeline().map((r) => [r.from, r.code]));
+  const cal = `<div class="cal">
+    <div class="cal-head"><button type="button" class="cal-nav" data-hist-month="-1" aria-label="이전 달">‹</button><strong>${y}년 ${m}월</strong>
+      <button type="button" class="cal-nav" data-hist-month="1" aria-label="다음 달"${g.last >= today ? " disabled" : ""}>›</button></div>
+    <div class="cal-grid">${["월", "화", "수", "목", "금", "토", "일"].map((d) => `<span class="cal-dow">${d}</span>`).join("")}
+      ${g.rows.flat().map((d) => {
+        if (d === null) return `<span></span>`;
+        const lv = dayLevel(stats.get(d), { today, firstDay });
+        const mark = starts.get(d);
+        return `<button type="button" class="cal-day lv-${lv}${d === today ? " today" : ""}${d === histView.sel ? " sel" : ""}" data-hist-day="${d}" aria-label="${fmtMD(d)}">
+          ${new Date(d * 86400000).getUTCDate()}${mark ? `<i class="cal-mark" title="${esc(mark)} 시작"></i>` : ""}</button>`;
+      }).join("")}
+    </div>
+    <div class="cal-legend"><span><i class="lv-full"></i>다 먹음</span><span><i class="lv-part"></i>일부</span><span><i class="lv-none"></i>못 먹음</span><span><i class="cal-mark"></i>사이클 시작</span></div>
+  </div>`;
+
+  // 날짜 상세 / ④ 월별 제품별 꾸준함
+  const seg = `<div class="seg hist-seg" role="group"><button type="button" class="${histView.mode === "day" ? "on" : ""}" data-hist-view="day">${fmtMD(histView.sel)} 기록</button><button type="button" class="${histView.mode === "month" ? "on" : ""}" data-hist-view="month">${m}월 제품별</button></div>`;
+  let detail = "";
+  if (histView.mode === "month") {
+    const rows = productConsistency({
+      logs, from: Math.max(g.first, firstDay), to: Math.min(g.last, today),
+      expectedEntries: (d) => entriesFor(d).map((e) => ({ productId: e.productId, name: entryName(e) }))
+    });
+    detail = rows.length ? rows.map((r) => {
+      const p = productById(r.productId);
+      return `<div class="hbar"><span class="hbar-name">${esc(p ? p.name : r.name || "제품")}</span>
+        <span class="hbar-track"><span class="hbar-fill${r.rate < 0.7 ? " low" : ""}" style="width:${Math.round(r.rate * 100)}%"></span></span>
+        <span class="hbar-num">${r.taken}/${r.days}일</span></div>`;
+    }).join("") : `<p class="mc-note">${m}월 기록이 없어요.</p>`;
+  } else {
+    const d = histView.sel;
+    const dayLogs = new Map(logs.filter((l) => l.day === d).map((l) => [l.key, l]));
+    const exp = d >= firstDay ? entriesFor(d) : [];
+    const items = [...exp.map((e) => ({ key: e.key, meal: e.meal, name: entryName(e), status: dayLogs.get(e.key)?.status }))];
+    for (const [k, l] of dayLogs) if (!items.some((x) => x.key === k)) items.push({ key: k, meal: mealOfKey(k), name: l.name || (l.productId && productById(l.productId)?.name) || "영양제", status: l.status });
+    const groups = [...MEALS.map((x) => [x.key, x.label]), [null, "기타"]]
+      .map(([key, label]) => [label, items.filter((x) => (x.meal || null) === key)]).filter(([, l]) => l.length);
+    const chip = (s) => s === "TAKEN" ? `<span class="chip taken">먹음</span>` : s === "SKIPPED" ? `<span class="chip skipped">건너뜀</span>`
+      : `<span class="chip">${d === today ? "아직" : "안 먹음"}</span>`;
+    detail = groups.length ? groups.map(([label, l]) => `<div class="hday"><span class="hday-meal">${label}</span>
+      <div class="hday-list">${l.map((x) => `<div class="hday-row"><span>${esc(x.name)}</span>${chip(x.status)}</div>`).join("")}</div></div>`).join("")
+      : `<p class="mc-note">이 날은 기록이 없어요.</p>`;
   }
-  const kindOrder = ["cycle", "base", "extra"];
-  box.innerHTML = groups.map((g) => {
-    const byKind = kindOrder.map((k) => [k, g.products.filter((p) => p.kind === k)]).filter(([, l]) => l.length);
-    return `<div class="hist">
-      <div class="hist-head"><strong>${esc(historyLabel(by, g.key))}</strong>
-        <span class="hist-stats">${by === "day" ? "" : `${g.activeDays}일 먹음 · `}완료 ${g.taken}${g.skipped ? ` · 건너뜀 ${g.skipped}` : ""}</span></div>
-      ${g.cycles.length ? `<div class="hist-cycles">${g.cycles.map((c) => `<span class="chip code">${esc(c.code)}</span><span class="hist-ctitle">${esc(c.title)}</span>`).join("")}</div>` : ""}
-      ${byKind.map(([k, list]) => `<div class="hist-kind"><span class="chip kind ${k}">${KIND_TAG[k] === "사이클" ? "유산균 사이클" : KIND_TAG[k] === "추가" ? "추가 영양제" : "사이클 4"}</span>
-        <span class="hist-prods">${list.map((p) => {
-          const prod = p.productId ? productById(p.productId) : null;
-          const name = prod ? prod.name : p.name || "이름 없음";
-          return `${esc(name)}${by === "day" ? "" : ` <small>${p.times}회</small>`}`;
-        }).join(", ")}</span></div>`).join("")}
-    </div>`;
-  }).join("");
+
+  // ③ 사이클 타임라인
+  const tl = cycleTimeline();
+  const timeline = tl.length ? `<div class="tl"><div class="tl-title">사이클 타임라인</div>${tl.map((r) => {
+    const names = r.pids.map((pid) => productById(pid)?.name).filter(Boolean);
+    return `<div class="tl-row${r.now ? " now" : ""}"><span class="chip code">${esc(r.code)}</span>
+      <div class="tl-body"><div class="tl-line"><strong>${esc(r.title || "")}</strong><span>${fmtMD(r.from)} ~ ${r.to ? fmtMD(r.to - 1) : "진행 중"}</span></div>
+      ${names.length ? `<div class="tl-prods">${esc(names.join(", "))}</div>` : ""}</div></div>`;
+  }).join("")}</div>` : "";
+
+  box.innerHTML = top + cal + seg + `<div class="hist-detail">${detail}</div>` + timeline;
+}
+
+function handleHistoryClick(e) {
+  const t = e.target.closest("[data-hist-month],[data-hist-day],[data-hist-view]");
+  if (!t || !t.closest("#historyList")) return false;
+  if (t.dataset.histMonth) {
+    let [y, m] = histView.ym;
+    m += parseInt(t.dataset.histMonth, 10);
+    if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
+    histView.ym = [y, m];
+  } else if (t.dataset.histDay) {
+    histView.sel = parseInt(t.dataset.histDay, 10);
+    histView.mode = "day";
+  } else if (t.dataset.histView) histView.mode = t.dataset.histView;
+  renderHistory();
+  return true;
 }
 
 // ---------- extra supplements (추가 영양제) ----------
@@ -1947,9 +2043,11 @@ function renderMeSummaries() {
 }
 
 function historySummary() {
-  const today = epochDay();
-  const week = Object.entries(state.logs).filter(([k, v]) => v === "TAKEN" && parseInt(k, 10) > today - 7).length;
-  return week ? `최근 7일 ${week}회 먹음` : "";
+  if (!historyState.logs) return "";
+  const { today, stats, firstDay } = histData();
+  const st = streak(stats, today, firstDay);
+  const w = weekRates(stats, today, firstDay);
+  return [st ? `🔥 ${st}일 연속` : "", w.rate !== null ? `7일 ${pct(w.rate)}` : ""].filter(Boolean).join(" · ");
 }
 
 const ME_FOLD_KEY = "meOpen";
@@ -2584,10 +2682,6 @@ function wire() {
   });
   $("#extraAdd").addEventListener("click", openProductPicker);
   $("#invRestock").addEventListener("click", () => openRestockSheet());
-  document.querySelectorAll("[data-history]").forEach((b) => b.addEventListener("click", () => {
-    historyState.by = b.dataset.history;
-    renderHistory();
-  }));
   // Stop listening first, or the listeners fire permission errors once auth is gone.
   $("#logout").addEventListener("click", () => { unsubscribeAll(); logOut(); });
   $("#productSearch").addEventListener("input", (e) => { state.productQuery = e.target.value; renderProducts(); });
@@ -2617,7 +2711,7 @@ function wire() {
   }, true);
 
   document.addEventListener("click", (e) => {
-    if (handleEditorClick(e) || handleSetupClick(e) || handleRestockClick(e) || handleSetClick(e) || handleMealEditClick(e)) return;
+    if (handleEditorClick(e) || handleSetupClick(e) || handleRestockClick(e) || handleSetClick(e) || handleMealEditClick(e) || handleHistoryClick(e)) return;
     const me = e.target.closest("[data-meal-edit]");
     if (me) { openMealEdit(me.dataset.mealEdit); return; }
     const pace = e.target.closest("[data-pace]");

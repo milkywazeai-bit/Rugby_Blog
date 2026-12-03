@@ -1530,7 +1530,7 @@ function renderProductPicker(q) {
 function openItemSheet(itemId, fromProductId) {
   const it = itemId ? state.items.find((x) => x.id === itemId) : null;
   const prod = productById(fromProductId || (it && it.productId));
-  const base = it || { perDose: 1, meal: "morning", days: [1, 2, 3, 4, 5, 6, 7], productId: prod ? prod.id : null };
+  const base = it || { perDose: 1, meal: "lunch", days: [1, 2, 3, 4, 5, 6, 7], productId: prod ? prod.id : null };
   const meals = extraMeals(base);
   const name = prod ? prod.name : (it && it.name) || "";
   const stock = prod ? (invCount(prod.id) ?? prod.count ?? 30) : "";
@@ -1687,7 +1687,7 @@ function handleSetClick(e) {
   } else if (setDraft) {
     if (t.dataset.setAdd) {
       const p = productById(t.dataset.setAdd);
-      setDraft.items.push({ productId: t.dataset.setAdd, perDose: 1, meals: ["morning"], memo: "" });
+      setDraft.items.push({ productId: t.dataset.setAdd, perDose: 1, meals: ["lunch"], memo: "" });
       setDraft.query = "";
       $("#setPickSearch").value = "";
       renderSetItems();
@@ -2332,7 +2332,7 @@ async function saveImport() {
     if (makeSet && ids.length) {
       adminView = "sets";
       renderAdmin();
-      openSetEditor(null, ids.map((id) => ({ productId: id, perDose: 1, meals: ["morning"], memo: "" })));
+      openSetEditor(null, ids.map((id) => ({ productId: id, perDose: 1, meals: ["lunch"], memo: "" })));
     }
   } catch (e) { fail(e); }
 }

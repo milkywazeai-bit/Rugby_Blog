@@ -1756,7 +1756,7 @@ function renderSetOffers() {
   if (!state.sets.length) { box.innerHTML = ""; box.hidden = true; return; }
   box.hidden = false;
   const mine = new Set(state.items.map((it) => it.productId));
-  box.innerHTML = `<h3 class="sub-head">상황별 세트</h3><p class="hint">상황에 맞게 같이 먹는 조합이에요. 한 번에 추가 영양제로 넣을 수 있어요.</p>` +
+  box.innerHTML = `<h3 class="sub-head">상황별 세트</h3><p class="hint">상황에 맞게 같이 먹는 조합이에요. 한 번에 추가 영양제로 넣을 수 있어요.</p><p class="hint set-disclaimer">질병의 예방·치료를 위한 것이 아니며, 복용 전 전문가와 상담하세요.</p>` +
     state.sets.map((s) => {
       const all = (s.items || []).length && (s.items || []).every((it) => mine.has(it.productId));
       return setCard(s, `<div class="set-actions">${all ? `<span class="chip taken">모두 추가됨</span>` : ""}<button type="button" class="${all ? "btn-small" : "btn-small primary"}" data-set-use="${esc(s.id)}">${all ? "다시 보기" : "이 세트 한 번에 추가"}</button></div>`, "offer");

@@ -1594,9 +1594,13 @@ function cleanSetItem(it) {
     productId: String(it.productId),
     perDose: Math.max(0.5, Number(it.perDose) || 1),
     meals: extraMeals({ meals: Array.isArray(it.meals) ? it.meals : [] }),
-    memo: String(it.memo || "").slice(0, 40)
+    memo: String(it.memo || "").slice(0, 40),
+    // Sets that offer alternatives number them (1, 2, 3 ...); 0 = always part of the set.
+    opt: Math.max(0, Math.min(9, parseInt(it.opt, 10) || 0))
   };
 }
+const OPT_MARKS = ["", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"];
+const setHasOptions = (s) => (s.items || []).some((it) => parseInt(it.opt, 10) > 0);
 
 function setItemText(it) {
   const parts = [extraMeals(it).map(mealLabel).join("·"), `${fmtNum(it.perDose)}${unitOf(it.productId)}씩`];
@@ -1613,7 +1617,8 @@ function setCard(s, actions, where = "x") {
   return `<details class="set-card" ${foldAttrs(`set:${where}:${s.id}`)}>
     <summary class="set-head"><strong>${esc(s.title)}</strong><span class="chip">${items.length}가지</span><span class="fold-icon" aria-hidden="true"></span></summary>
     ${s.note ? `<p class="set-note">${esc(s.note)}</p>` : ""}
-    <div class="set-items">${items.map((it) => `<div class="set-line">${productRow(it.productId)}<span class="set-dose">${esc(setItemText(it))}</span></div>`).join("")}</div>
+    ${setHasOptions(s) ? `<p class="hint">번호 중 하나를 골라 드세요.</p>` : ""}
+    <div class="set-items">${items.map((it) => `<div class="set-line">${productRow(it.productId)}<span class="set-dose">${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${esc(setItemText(it))}</span></div>`).join("")}</div>
     ${actions}
   </details>`;
 }
@@ -1744,20 +1749,21 @@ function openSetAdd(id) {
   if (!s) return;
   const mine = new Set(state.items.map((it) => it.productId));
   const cycleUse = productsInUse({ cycle: state.cycle, extras: [] });
+  const choose = setHasOptions(s);
   const rows = (s.items || []).map((raw, i) => {
     const it = cleanSetItem(raw);
     const p = productById(it.productId);
     const reason = mine.has(it.productId) ? "이미 추가 영양제에 있어요" : cycleUse.has(it.productId) ? "유산균 사이클에서 먹고 있어요" : "";
     const stock = invCount(it.productId) ?? (p && p.count) ?? 30;
     return `<div class="set-add-row${reason ? " muted" : ""}">
-      <label class="set-add-top"><input type="checkbox" data-set-pick="${i}" ${reason ? "" : "checked"}>${productRow(it.productId)}</label>
+      <label class="set-add-top"><input type="checkbox" data-set-pick="${i}" ${reason || (choose && it.opt > 1) ? "" : "checked"}>${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${productRow(it.productId)}</label>
       <div class="set-add-meta"><span class="set-dose">${esc(setItemText(it))}</span>${reason ? `<span class="chip low">${reason}</span>` : ""}</div>
       <label class="mini">가지고 있는 개수 <input type="number" min="0" inputmode="numeric" data-set-stock="${i}" value="${esc(stock)}"></label>
     </div>`;
   }).join("");
   openSheet(s.title, `<form id="setAddForm" data-set="${esc(s.id)}">
     ${s.note ? `<p class="set-note">${esc(s.note)}</p>` : ""}
-    <p class="hint">체크한 제품이 추가 영양제에 매일로 들어가요. 넣은 뒤에 하나씩 수정할 수 있어요.</p>
+    <p class="hint">${choose ? "번호(①②③…) 중 하나를 골라 체크하세요. " : ""}체크한 제품이 추가 영양제에 매일로 들어가요. 넣은 뒤에 하나씩 수정할 수 있어요.</p>
     ${rows}
     <div class="sheet-actions"><button type="button" class="btn-secondary" data-close-sheet>취소</button><button type="submit" class="btn-primary">추가하기</button></div>
   </form>`);

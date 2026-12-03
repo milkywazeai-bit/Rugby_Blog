@@ -420,6 +420,11 @@ function cycleCode(cycle) {
   return `${idx + 1}-${cycle.round || 1}`;
 }
 
+function iherbLinkFor(pid) {
+  const p = productById(pid);
+  return p ? `<a class="iherb-link" href="${esc(safeIherbUrl(p.url, productLabel(p)))}" target="_blank" rel="noopener">아이허브</a>` : "";
+}
+
 function productRow(pid, right = "") {
   const p = productById(pid);
   const name = p ? p.name : "삭제된 제품";
@@ -1631,7 +1636,7 @@ function setCard(s, actions, where = "x") {
     <summary class="set-head"><strong>${esc(s.title)}</strong><span class="chip">${items.length}가지</span><span class="fold-icon" aria-hidden="true"></span></summary>
     ${s.note ? `<p class="set-note">${esc(s.note)}</p>` : ""}
     ${setHasOptions(s) ? `<p class="hint">번호 중 하나를 골라 드세요.</p>` : ""}
-    <div class="set-items">${items.map((it) => `<div class="set-line">${productRow(it.productId)}<span class="set-dose">${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${esc(setItemText(it))}</span></div>`).join("")}</div>
+    <div class="set-items">${items.map((it) => `<div class="set-line">${productRow(it.productId, iherbLinkFor(it.productId))}<span class="set-dose">${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${esc(setItemText(it))}</span></div>`).join("")}</div>
     ${actions}
   </details>`;
 }

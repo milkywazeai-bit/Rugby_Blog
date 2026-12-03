@@ -505,3 +505,5 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .tl-prods{font-size:.76rem;color:var(--ink-muted)}
 
 .opt-mark { flex: none; font-weight: 700; color: var(--accent, #2a7); margin-right: 4px; font-size: 1.05em; }
+.set-line .cy-prod .iherb-link{flex:none;margin-right:8px}
+.set-line .cy-prod .opt-text{flex:1;min-width:0}

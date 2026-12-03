@@ -1480,12 +1480,24 @@ function daysText(days) {
   return d.map((x) => DAY_LABELS[x - 1]).join("·");
 }
 
+// 추가 영양제 tab has two menus: 나의 영양제 (what I take) and 추가하기 (catalog + sets).
+let extrasView = null;
+function renderExtrasView() {
+  const view = extrasView || (state.items.length ? "mine" : "add");
+  document.querySelectorAll("[data-extras-view]").forEach((b) => b.classList.toggle("on", b.dataset.extrasView === view));
+  $("#extrasMine").hidden = view !== "mine";
+  $("#extrasAddView").hidden = view !== "add";
+  $("#extrasCount").textContent = state.items.length ? String(state.items.length) : "";
+}
+function setExtrasView(v) { extrasView = v; renderExtrasView(); window.scrollTo(0, 0); }
+
 function renderExtras() {
+  renderExtrasView();
   const box = $("#extrasList");
   const order = (it) => MEALS.findIndex((m) => m.key === extraMeals(it)[0]);
   const items = [...state.items].sort((a, b) => order(a) - order(b));
   if (!items.length) {
-    box.innerHTML = `<div class="empty"><strong>아직 추가 영양제가 없어요.</strong><span>유산균 사이클 말고 따로 챙겨 먹는 영양제를 제품 목록에서 골라 추가하세요.</span></div>`;
+    box.innerHTML = `<div class="empty"><strong>아직 추가 영양제가 없어요.</strong><span>"추가하기"에서 제품을 고르거나 상황별 세트를 한 번에 넣을 수 있어요.</span></div>`;
     return;
   }
   box.innerHTML = items.map((it) => {
@@ -1579,7 +1591,8 @@ async function saveItemForm(form) {
     }
     await batch.commit();
     closeSheet();
-    toast(form.dataset.id ? "수정했어요." : "추가 영양제에 넣었어요. 오늘 탭에 나와요.");
+    if (!form.dataset.id) setExtrasView("mine");
+    toast(form.dataset.id ? "수정했어요." : "나의 영양제에 넣었어요. 오늘 탭에 나와요.");
   } catch (e) { fail(e); }
 }
 
@@ -1675,9 +1688,10 @@ function renderSetPick() {
 }
 
 function handleSetClick(e) {
-  const t = e.target.closest("[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
+  const t = e.target.closest("[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
   if (!t) return false;
-  if (t.dataset.adminView) { adminView = t.dataset.adminView; renderAdmin(); }
+  if (t.dataset.extrasView) setExtrasView(t.dataset.extrasView);
+  else if (t.dataset.adminView) { adminView = t.dataset.adminView; renderAdmin(); }
   else if (t.id === "setNew") openSetEditor(null);
   else if (t.dataset.setEdit) openSetEditor(t.dataset.setEdit);
   else if (t.dataset.setUse) openSetAdd(t.dataset.setUse);
@@ -1791,7 +1805,8 @@ async function saveSetAdd(form) {
   try {
     await batch.commit();
     closeSheet();
-    toast(`${s.title}: ${picked.length}가지를 추가 영양제에 넣었어요.`);
+    setExtrasView("mine");
+    toast(`${s.title}: ${picked.length}가지를 나의 영양제에 넣었어요.`);
   } catch (e) { fail(e); }
 }
 

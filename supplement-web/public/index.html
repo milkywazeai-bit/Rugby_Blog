@@ -92,13 +92,20 @@
       </section>
 
       <section class="panel" data-panel="extras" hidden>
-        <div class="rot-top">
-          <p class="hint">유산균 사이클 말고 따로 챙겨 먹는 영양제예요. 오늘 탭에 같이 나와요.</p>
+        <div class="seg admin-seg" role="group" aria-label="추가 영양제 메뉴">
+          <button type="button" class="on" data-extras-view="mine">나의 영양제 <span id="extrasCount"></span></button><button type="button" data-extras-view="add">추가하기</button>
         </div>
-        <div id="extrasList"></div>
-        <button id="extraAdd" class="btn-primary wide add-btn" type="button">+ 제품 목록에서 추가</button>
-        <button type="button" class="btn-danger-text" id="resetExtras" data-reset-open="extras" hidden>추가 영양제 초기화</button>
-        <div id="setOffers" class="set-offers" hidden></div>
+        <div id="extrasMine">
+          <div class="rot-top">
+            <p class="hint">유산균 사이클 말고 따로 챙겨 먹는 영양제예요. 오늘 탭에 같이 나와요.</p>
+          </div>
+          <div id="extrasList"></div>
+          <button type="button" class="btn-danger-text" id="resetExtras" data-reset-open="extras" hidden>추가 영양제 초기화</button>
+        </div>
+        <div id="extrasAddView" hidden>
+          <button id="extraAdd" class="btn-primary wide add-btn" type="button">+ 제품 목록에서 하나씩 추가</button>
+          <div id="setOffers" class="set-offers" hidden></div>
+        </div>
       </section>
 
       <section class="panel" data-panel="inventory" hidden>

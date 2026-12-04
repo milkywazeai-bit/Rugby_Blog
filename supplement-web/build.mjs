@@ -45,3 +45,20 @@ const pd = "node_modules/pretendard/dist/web/variable/";
 mkdirSync("public/fonts/pretendard", { recursive: true });
 copyFileSync(pd + "pretendardvariable-dynamic-subset.css", "public/fonts/pretendard/pretendardvariable-dynamic-subset.css");
 cpSync(pd + "woff2-dynamic-subset", "public/fonts/pretendard/woff2-dynamic-subset", { recursive: true });
+
+// ---------- Vitaday Health (separate site, same Firebase project) ----------
+await build({
+  entryPoints: ["src/health/main.js"],
+  bundle: true,
+  format: "esm",
+  target: "es2020",
+  minify: true,
+  sourcemap: false,
+  outfile: "public-health/app.js",
+  logLevel: "info"
+});
+mkdirSync("public-health/icons", { recursive: true });
+for (const f of ["index.html", "health.css", "manifest.webmanifest", "sw.js"]) copyFileSync("health/" + f, "public-health/" + f);
+copyFileSync("public/styles.css", "public-health/base.css");
+cpSync("public/icons", "public-health/icons", { recursive: true });
+cpSync("public/fonts", "public-health/fonts", { recursive: true });

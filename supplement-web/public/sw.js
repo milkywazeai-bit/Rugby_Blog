@@ -1,4 +1,4 @@
-const CACHE = "supp-shell-v3";
+const CACHE = "supp-shell-v4";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Vitaday", {
+  e.waitUntil(self.registration.showNotification(d.title || "Cho's Vitaday", {
     body: d.body || "", tag: d.tag || "vitaday", renotify: true,
     icon: "icons/icon-192.png", badge: "icons/badge-96.png", data: { url: d.url || "./" }
   }));

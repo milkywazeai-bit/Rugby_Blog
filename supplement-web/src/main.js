@@ -2023,10 +2023,29 @@ async function leaveFamily() {
   } catch (e) { fail(e); }
 }
 
+const APP_URL = "https://vitaday.web.app/";
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch { prompt("아래 내용을 길게 눌러 복사하세요.", text); }
+}
+function copyAppLink() { return copyText(APP_URL, "링크를 복사했어요. 카톡이나 문자에 붙여넣으세요."); }
+// Invite: the share sheet with the app link, plus the Family code when there is one.
+async function inviteToApp() {
+  const code = state.family && state.family.code;
+  const text = code
+    ? `Cho's Vitaday에서 영양제 같이 챙겨요! 👉 ${APP_URL}\n로그인 후 내 정보 → Family에서 초대 코드 ${code} 를 넣으면 우리 가족으로 들어와요.`
+    : `Cho's Vitaday에서 영양제 같이 챙겨요! 👉 ${APP_URL}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: "Cho's Vitaday", text }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  copyText(text, "초대 메시지를 복사했어요. 카톡이나 문자에 붙여넣으세요.");
+}
+
 async function copyFamilyCode(share) {
   const code = state.family && state.family.code;
   if (!code) return;
-  const text = `Vitaday Family 초대 코드: ${code}\n${location.origin}`;
+  const text = `Cho's Vitaday Family 초대 코드: ${code}\n${APP_URL}`;
   try {
     if (share && navigator.share) { await navigator.share({ text }); return; }
     await navigator.clipboard.writeText(code);
@@ -2042,6 +2061,9 @@ function renderMe() {
   if (document.activeElement !== nickInput) nickInput.value = (state.settings && state.settings.nickname) || "";
   nickInput.placeholder = u.displayName ? `예: ${u.displayName.slice(0, 10)}` : "예: 엄마";
   $("#meEmail").textContent = u.email || "";
+  $("#inviteHint").textContent = state.family && state.family.code
+    ? `초대하기를 누르면 링크와 Family 초대 코드(${state.family.code})가 같이 가요.`
+    : "링크를 보내면 같은 앱을 바로 쓸 수 있어요.";
   const admin = isAdmin();
   const noAdmin = state.adminUids !== null && state.adminUids.length === 0;
   $("#meRole").textContent = admin ? "관리자 — 관리자 탭에서 제품과 상황별 세트를 관리해요" : "";
@@ -2523,7 +2545,7 @@ async function disablePush() {
 
 async function toggleNotify() {
   if (!("Notification" in window)) { toast("이 브라우저는 알림을 지원하지 않아요."); return; }
-  if (isIos() && !isStandalone()) { toast("아이폰은 홈 화면에 추가한 Vitaday 앱에서만 알림을 켤 수 있어요."); return; }
+  if (isIos() && !isStandalone()) { toast("아이폰은 홈 화면에 추가한 Cho's Vitaday 앱에서만 알림을 켤 수 있어요."); return; }
   if (localStorage.getItem("notify") === "1" && Notification.permission === "granted") {
     localStorage.setItem("notify", "0");
     await disablePush();
@@ -2697,6 +2719,8 @@ function wire() {
   $("#importOpen").addEventListener("click", openImportSheet);
   $("#shotOpen").addEventListener("click", openShotSheet);
   $("#nickSave").addEventListener("click", saveNickname);
+  $("#copyAppLink").addEventListener("click", copyAppLink);
+  $("#inviteApp").addEventListener("click", inviteToApp);
   $("#nickInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveNickname(); } });
   $("#familyCard").addEventListener("click", (e) => {
     const t = e.target.closest("button");

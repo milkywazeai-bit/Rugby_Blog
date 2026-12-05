@@ -60,5 +60,5 @@ await build({
 mkdirSync("public-health/icons", { recursive: true });
 for (const f of ["index.html", "health.css", "manifest.webmanifest", "sw.js"]) copyFileSync("health/" + f, "public-health/" + f);
 copyFileSync("public/styles.css", "public-health/base.css");
-cpSync("public/icons", "public-health/icons", { recursive: true });
+cpSync("health/icons", "public-health/icons", { recursive: true });
 cpSync("public/fonts", "public-health/fonts", { recursive: true });

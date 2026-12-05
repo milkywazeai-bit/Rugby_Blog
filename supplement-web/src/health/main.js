@@ -186,13 +186,13 @@ function renderTodaySupp() {
   const pct = total ? Math.round((done / total) * 100) : 0;
   $("#todaySupp").innerHTML = `<button type="button" class="h-card h-link" data-go="supps">
     <div class="h-card-head"><strong>오늘 영양제</strong><span class="chip${total && done === total ? " taken" : ""}">${total ? `${done}/${total}` : "없음"}</span></div>
-    ${total ? `<div class="bar"><span style="width:${pct}%"></span></div><p class="fine">${done === total ? "오늘 영양제를 다 챙겼어요 👏" : `${total - done}개 남았어요. 눌러서 체크하기`}</p>` : `<p class="fine">Vitaday에서 영양제를 등록하면 여기에 나와요.</p>`}
+    ${total ? `<div class="bar"><span style="width:${pct}%"></span></div><p class="fine">${done === total ? "오늘 영양제를 다 챙겼어요 👏" : `${total - done}개 남았어요. 눌러서 체크하기`}</p>` : `<p class="fine">Cho's Vitaday에서 영양제를 등록하면 여기에 나와요.</p>`}
   </button>`;
 }
 function renderSupps() {
   const es = todayEntries();
   if (!es.length) {
-    $("#suppList").innerHTML = `<div class="empty"><strong>오늘 먹을 영양제가 없어요.</strong><span>Vitaday에서 유산균 사이클이나 추가 영양제를 등록해 보세요.</span></div>`;
+    $("#suppList").innerHTML = `<div class="empty"><strong>오늘 먹을 영양제가 없어요.</strong><span>Cho's Vitaday에서 유산균 사이클이나 추가 영양제를 등록해 보세요.</span></div>`;
     return;
   }
   $("#suppList").innerHTML = MEALS.map((m) => {
@@ -330,7 +330,7 @@ function renderRecords() {
 function renderFamily() {
   const f = state.family;
   if (!f) {
-    $("#familyBox").innerHTML = `<div class="empty"><strong>아직 Family가 없어요.</strong><span>Vitaday의 내 정보 → Family에서 만들거나 초대 코드로 들어가면, 가족의 오늘 현황이 여기에 보여요.</span></div>`;
+    $("#familyBox").innerHTML = `<div class="empty"><strong>아직 Family가 없어요.</strong><span>Cho's Vitaday의 내 정보 → Family에서 만들거나 초대 코드로 들어가면, 가족의 오늘 현황이 여기에 보여요.</span></div>`;
     return;
   }
   const me = state.user.uid;

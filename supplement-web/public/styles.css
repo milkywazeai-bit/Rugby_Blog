@@ -508,3 +508,5 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .set-line .cy-prod .iherb-link{flex:none;margin-right:8px}
 .set-line .cy-prod .opt-text{flex:1;min-width:0}
 .set-disclaimer{font-size:.78rem;opacity:.85;margin-top:-4px}
+.invite-actions{display:flex;gap:8px;margin-top:4px}
+.invite-actions .btn-small{flex:1;justify-content:center;padding:10px}

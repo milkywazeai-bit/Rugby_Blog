@@ -15,11 +15,19 @@ export const isConfigured = useEmulator || firebaseConfig.projectId !== "REPLACE
 
 let app, auth, db;
 
+// iPhone Safari and home-screen apps block the sign-in window from talking to another
+// domain (project.firebaseapp.com). Signing in through the app's own address avoids that;
+// it needs https://<site>/__/auth/handler on the Google OAuth client's redirect URI list.
+const OWN_AUTH_DOMAINS = ["vitaday.web.app", "vitaday-health.web.app"];
+const USE_OWN_AUTH_DOMAIN = false;
+const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+
 export function initFirebase() {
   if (!isConfigured) return null;
   const config = useEmulator
     ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-supplement", appId: "demo" }
-    : { ...firebaseConfig };
+    : { ...firebaseConfig, ...(USE_OWN_AUTH_DOMAIN && OWN_AUTH_DOMAINS.includes(location.hostname) ? { authDomain: location.hostname } : {}) };
   app = initializeApp(config);
   auth = getAuth(app);
   auth.languageCode = "ko";
@@ -44,10 +52,13 @@ export function watchAuth(cb) {
 export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
+  // A home-screen app on iPhone can't get a popup's answer back: go through a full-page redirect.
+  if (USE_OWN_AUTH_DOMAIN && isIos && isStandalone()) { await signInWithRedirect(auth, provider); return; }
   try {
     await signInWithPopup(auth, provider);
   } catch (e) {
-    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment"
+      || (USE_OWN_AUTH_DOMAIN && e.code === "auth/network-request-failed" && isIos))) {
       await signInWithRedirect(auth, provider);
       return;
     }

@@ -1534,11 +1534,13 @@ function renderProductPicker(q) {
   const mine = new Set(state.items.map((it) => it.productId).filter(Boolean));
   // 유산균 사이클 products are managed in their own tab, so they are not offered here.
   const cycleIds = planProductIds(state.plan || defaultPlan());
-  const list = state.products.filter((p) => !cycleIds.has(p.id) && (!query || productLabel(p).toLowerCase().includes(query)));
+  const onHand = (p) => (invCount(p.id) || 0) > 0 ? 1 : 0;
+  const list = state.products.filter((p) => !cycleIds.has(p.id) && (!query || productLabel(p).toLowerCase().includes(query)))
+    .sort((a, b) => onHand(b) - onHand(a));
   box.innerHTML = list.length ? list.map((p) => `<button type="button" class="opt pick-row" data-pick-product="${esc(p.id)}">
       ${thumbHtml(p.name, isSafePhoto(p.photo) ? p.photo : null, "opt-photo")}
       <span class="opt-text">${p.brand ? `<span class="opt-brand">${esc(p.brand)}</span>` : ""}<span class="opt-name">${esc(p.name)}</span><span class="opt-brand">${esc(describeAmount(p))}</span></span>
-      ${mine.has(p.id) ? `<span class="chip taken">추가됨</span>` : ""}
+      ${mine.has(p.id) ? `<span class="chip taken">추가됨</span>` : onHand(p) ? `<span class="chip stock">재고 ${invCount(p.id)}</span>` : ""}
     </button>`).join("")
     : `<p class="mc-note">${query ? `"${esc(q)}"에 맞는 제품이 없어요.` : "제품 목록이 비어 있어요."}${isAdmin() ? " 관리자 탭에서 추가할 수 있어요." : " 관리자에게 추가를 요청해주세요."}</p>`;
 }
@@ -1693,9 +1695,10 @@ function renderSetPick() {
 }
 
 function handleSetClick(e) {
-  const t = e.target.closest("[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
+  const t = e.target.closest("[data-stock-add],[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
   if (!t) return false;
-  if (t.dataset.extrasView) setExtrasView(t.dataset.extrasView);
+  if (t.dataset.stockAdd) openItemSheet(null, t.dataset.stockAdd);
+  else if (t.dataset.extrasView) setExtrasView(t.dataset.extrasView);
   else if (t.dataset.adminView) { adminView = t.dataset.adminView; renderAdmin(); }
   else if (t.id === "setNew") openSetEditor(null);
   else if (t.dataset.setEdit) openSetEditor(t.dataset.setEdit);
@@ -1748,6 +1751,27 @@ async function saveSet() {
     closeSheet();
     toast("세트를 저장했어요. 추가 영양제 탭에서 모두에게 보여요.");
   } catch (e) { fail(e); }
+}
+
+// 추가하기: products already on hand (재고) that are not taken yet, ready to add in one tap.
+function stockOfferIds() {
+  const mine = new Set(state.items.map((it) => it.productId).filter(Boolean));
+  const cycleIds = planProductIds(state.plan || defaultPlan());
+  return Object.entries(state.inventory)
+    .filter(([pid, n]) => typeof n === "number" && n > 0 && !mine.has(pid) && !cycleIds.has(pid) && productById(pid))
+    .sort((a, b) => b[1] - a[1])
+    .map(([pid]) => pid);
+}
+function renderStockOffers() {
+  const box = $("#stockOffers");
+  const ids = stockOfferIds();
+  box.hidden = !ids.length;
+  if (!ids.length) { box.innerHTML = ""; return; }
+  const famUse = new Set(otherMembers().flatMap((m) => Object.keys((m.status && m.status.use) || {})));
+  box.innerHTML = `<div class="stock-card"><h3 class="sub-head">재고에 있는 제품</h3><p class="hint">이미 가지고 있는 제품이에요. 눌러서 바로 추가하세요.</p>
+    ${ids.map((pid) => `<div class="stock-row">${productRow(pid)}
+      <div class="stock-meta"><span class="chip stock">재고 ${invCount(pid)}개</span>${famUse.has(pid) ? `<span class="chip">가족이 먹는 중</span>` : ""}
+      <button type="button" class="btn-small primary" data-stock-add="${esc(pid)}">추가</button></div></div>`).join("")}</div>`;
 }
 
 // 추가 영양제 tab: offer the sets.
@@ -2160,6 +2184,7 @@ function renderAll() {
   renderRotation();
   renderExtras();
   renderSetOffers();
+  renderStockOffers();
   renderInventory();
   renderFamilyToday();
   $("#resetExtras").hidden = !state.items.length;

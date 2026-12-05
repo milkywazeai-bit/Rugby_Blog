@@ -528,3 +528,9 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .help-links a{text-decoration:none;display:inline-flex;padding:9px 14px}
 .install-link{display:block;margin-top:14px;color:var(--accent);font-weight:700;text-decoration:none;font-size:.92rem}
 .ext-card a.ext-guide{color:var(--accent,#2F6F4F);font-size:.85rem;font-weight:600}
+.stock-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px;box-shadow:var(--shadow);margin-bottom:12px}
+.stock-card .sub-head{margin:0 0 4px}
+.stock-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--border)}
+.stock-row:first-of-type{border-top:none}
+.stock-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.stock-meta .btn-small{margin-left:auto}

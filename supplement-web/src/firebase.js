@@ -19,7 +19,7 @@ let app, auth, db;
 // domain (project.firebaseapp.com). Signing in through the app's own address avoids that;
 // it needs https://<site>/__/auth/handler on the Google OAuth client's redirect URI list.
 const OWN_AUTH_DOMAINS = ["vitaday.web.app", "vitaday-health.web.app"];
-const USE_OWN_AUTH_DOMAIN = false;
+const USE_OWN_AUTH_DOMAIN = true;
 const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
 

@@ -1,4 +1,4 @@
-const CACHE = "health-shell-v1";
+const CACHE = "health-shell-v2";
 const SHELL = ["./", "index.html", "base.css", "health.css", "app.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

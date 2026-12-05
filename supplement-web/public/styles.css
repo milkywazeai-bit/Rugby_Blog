@@ -524,3 +524,7 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .ext-card button.ext-sub{background:transparent;color:var(--accent,#2F6F4F);border:1px solid var(--border,#DBE3D8);font-weight:600;font-size:.9rem;padding:11px}
 .ext-card .ext-how{font-size:.82rem}
 .login-logo{width:96px;height:96px;border-radius:26px;box-shadow:var(--shadow);display:block;margin:0 auto 4px}
+.help-links{margin-top:10px}
+.help-links a{text-decoration:none;display:inline-flex;padding:9px 14px}
+.install-link{display:block;margin-top:14px;color:var(--accent);font-weight:700;text-decoration:none;font-size:.92rem}
+.ext-card a.ext-guide{color:var(--accent,#2F6F4F);font-size:.85rem;font-weight:600}

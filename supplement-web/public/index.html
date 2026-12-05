@@ -30,7 +30,8 @@
           '<p>카카오톡 안에서는 구글 로그인과 홈 화면 추가가 막혀요.</p>' +
           '<button type="button" id="extGo">' + (ios ? "Safari로 열기" : "Chrome으로 열기") + '</button>' +
           '<p class="ext-how">버튼이 안 되면: ' + (ios ? "오른쪽 아래 <b>⋯</b> 또는 <b>공유</b> 버튼 → <b>Safari로 열기</b>" : "오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기</b>") + '</p>' +
-          '<button type="button" id="extCopy" class="ext-sub">주소 복사하기</button></div>';
+          '<button type="button" id="extCopy" class="ext-sub">주소 복사하기</button>' +
+          '<a class="ext-guide" href="install.html">그림으로 보는 설치 방법</a></div>';
         (document.body || document.documentElement).appendChild(box);
         document.getElementById("extGo").onclick = function () {
           location.href = kakao;
@@ -77,6 +78,7 @@
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
       구글 계정으로 시작하기
     </button>
+    <a class="install-link" href="install.html">📲 홈 화면에 앱으로 설치하는 방법</a>
     <p class="fine">로그인하면 내 복용 기록이 폰과 컴퓨터 어디서든 똑같이 보여요. 내 기록은 나만 볼 수 있어요.</p>
     <div id="emulatorLogin" class="emulator-box" hidden>
       <strong>로컬 테스트용 로그인</strong>
@@ -223,6 +225,9 @@
               <li>안드로이드 크롬: 오른쪽 위 ⋮ → "홈 화면에 추가" 또는 "앱 설치"</li>
               <li>아이폰 사파리: 아래 공유 버튼 → "홈 화면에 추가"</li>
             </ol>
+            <div class="help-links">
+              <a class="btn-small primary" id="installGuide" href="install.html">그림으로 보는 설치 방법 →</a>
+            </div>
             <strong>알아두세요</strong>
             <ol>
               <li>복용 알림은 앱을 닫아도 와요. 아이폰은 홈 화면에 추가한 앱에서만 받을 수 있어요.</li>

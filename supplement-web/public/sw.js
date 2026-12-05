@@ -1,4 +1,4 @@
-const CACHE = "supp-shell-v6";
+const CACHE = "supp-shell-v7";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

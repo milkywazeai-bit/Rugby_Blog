@@ -7,12 +7,42 @@
   <meta name="description" content="영양제 복용 일정, 재고, 유산균 로테이션을 관리하는 앱">
   <script>
     // Opened inside KakaoTalk / LINE: hand the page to the phone's own browser (Safari, Chrome),
-    // where Google sign-in and "add to home screen" work.
+    // where Google sign-in and "add to home screen" work. If the app refuses (some iPhone
+    // versions do), show a button and the menu path instead.
     (function () {
       var ua = navigator.userAgent || "";
-      if (/KAKAOTALK/i.test(ua)) location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
-      else if (/ Line\//i.test(ua) && !/[?&]openExternalBrowser=1/.test(location.search))
-        location.href = location.href + (location.search ? "&" : "?") + "openExternalBrowser=1";
+      var url = location.href;
+      if (/ Line\//i.test(ua) && !/[?&]openExternalBrowser=1/.test(location.search)) {
+        location.href = url + (location.search ? "&" : "?") + "openExternalBrowser=1";
+        return;
+      }
+      if (!/KAKAOTALK/i.test(ua)) return;
+      var ios = /iPhone|iPad|iPod/i.test(ua);
+      var kakao = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url);
+      // Wait for the page body first: leaving for an app link can stop the page from loading further.
+      var start = function () { location.href = kakao; setTimeout(showHelp, 1200); };
+      var showHelp = function () {
+        if (document.hidden) return;
+        var box = document.createElement("div");
+        box.className = "ext-open";
+        box.innerHTML =
+          '<div class="ext-card"><strong>' + (ios ? "Safari" : "Chrome") + '에서 열어주세요</strong>' +
+          '<p>카카오톡 안에서는 구글 로그인과 홈 화면 추가가 막혀요.</p>' +
+          '<button type="button" id="extGo">' + (ios ? "Safari로 열기" : "Chrome으로 열기") + '</button>' +
+          '<p class="ext-how">버튼이 안 되면: ' + (ios ? "오른쪽 아래 <b>⋯</b> 또는 <b>공유</b> 버튼 → <b>Safari로 열기</b>" : "오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기</b>") + '</p>' +
+          '<button type="button" id="extCopy" class="ext-sub">주소 복사하기</button></div>';
+        (document.body || document.documentElement).appendChild(box);
+        document.getElementById("extGo").onclick = function () {
+          location.href = kakao;
+          if (ios) setTimeout(function () { if (!document.hidden) location.href = "x-safari-" + url; }, 700);
+        };
+        document.getElementById("extCopy").onclick = function () {
+          var done = function () { document.getElementById("extCopy").textContent = "복사했어요. Safari 주소창에 붙여넣으세요"; };
+          if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt("주소를 복사하세요", url); });
+          else prompt("주소를 복사하세요", url);
+        };
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
     })();
   </script>
   <meta name="theme-color" content="#2F6F4F">
@@ -36,7 +66,7 @@
 
 <div id="screenLogin" class="center-screen" hidden>
   <div class="center-card">
-    <div class="login-mark" aria-hidden="true"><span></span><span></span></div>
+    <img class="login-logo" src="icons/logo-192.png" alt="" width="96" height="96">
     <h1>Cho's Vitaday</h1>
     <p>오늘 먹을 영양제를 체크하고, 재고와 유산균 로테이션을 한곳에서 관리해요.</p>
     <div id="inAppWarning" class="warn-box" hidden>

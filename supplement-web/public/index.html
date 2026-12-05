@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cho's Vitaday</title>
   <meta name="description" content="영양제 복용 일정, 재고, 유산균 로테이션을 관리하는 앱">
+  <script>
+    // Opened inside KakaoTalk / LINE: hand the page to the phone's own browser (Safari, Chrome),
+    // where Google sign-in and "add to home screen" work.
+    (function () {
+      var ua = navigator.userAgent || "";
+      if (/KAKAOTALK/i.test(ua)) location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+      else if (/ Line\//i.test(ua) && !/[?&]openExternalBrowser=1/.test(location.search))
+        location.href = location.href + (location.search ? "&" : "?") + "openExternalBrowser=1";
+    })();
+  </script>
   <meta name="theme-color" content="#2F6F4F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cho's Vitaday">

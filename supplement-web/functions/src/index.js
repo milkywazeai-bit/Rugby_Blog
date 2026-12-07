@@ -3,6 +3,8 @@
 // times (내 정보 → 복용 시간) has just come in their time zone and something for that
 // meal is still not marked, send one Web Push to each of their devices.
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { getAuth } from "firebase-admin/auth";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { initializeApp } from "firebase-admin/app";
@@ -10,6 +12,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import webpush from "web-push";
 import { localParts, dueMeals, mealReminder } from "../../src/reminders.js";
 import { mealTimes } from "../../src/schedule.js";
+import { signupStats } from "../../src/admin-stats.js";
 
 initializeApp();
 const db = getFirestore();
@@ -83,3 +86,35 @@ export const mealReminders = onSchedule(
     if (sent) logger.info("reminders sent", { sent });
   }
 );
+
+
+// 관리자 → 사용자 통계. Only the app's admins (config/admins) may call it; it returns
+// counts and a short recent list with masked e-mail addresses, never raw account data.
+export const adminStats = onCall({ region: "asia-northeast3", memory: "256MiB", timeoutSeconds: 60, maxInstances: 2 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+  const admins = await db.collection("config").doc("admins").get();
+  const uids = admins.exists ? admins.data().uids || [] : [];
+  if (!uids.includes(req.auth.uid)) throw new HttpsError("permission-denied", "관리자만 볼 수 있어요.");
+  const users = [];
+  let page;
+  do {
+    page = await getAuth().listUsers(1000, page && page.pageToken);
+    for (const r of page.users) {
+      const m = r.metadata || {};
+      const t = (v) => (v ? new Date(v).getTime() : null);
+      users.push({
+        uid: r.uid, name: r.displayName || "", email: r.email || "",
+        provider: (r.providerData[0] && r.providerData[0].providerId) || "기타",
+        created: t(m.creationTime), lastActive: t(m.lastRefreshTime) || t(m.lastSignInTime)
+      });
+    }
+  } while (page.pageToken);
+  const [fams, push, checkins] = await Promise.all([
+    db.collection("families").select("members").get(),
+    db.collectionGroup("push").select().get(),
+    db.collectionGroup("checkins").select().get()
+  ]);
+  const familyUsers = new Set(fams.docs.flatMap((d) => d.get("members") || [])).size;
+  const owners = (snap) => new Set(snap.docs.map((d) => d.ref.parent.parent && d.ref.parent.parent.id)).size;
+  return signupStats({ users, families: fams.size, familyUsers, pushUsers: owners(push), healthUsers: owners(checkins) });
+});

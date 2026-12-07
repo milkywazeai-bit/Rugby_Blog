@@ -78,4 +78,13 @@ export function logOut() {
   return signOut(auth);
 }
 
+// Server functions (관리자 통계). Loaded only when an admin opens that view.
+export async function callFunction(name, data = {}) {
+  const { getFunctions, httpsCallable, connectFunctionsEmulator } = await import("firebase/functions");
+  const fns = getFunctions(app, "asia-northeast3");
+  if (useEmulator && !callFunction.wired) { connectFunctionsEmulator(fns, "127.0.0.1", 5001); callFunction.wired = true; }
+  const res = await httpsCallable(fns, name)(data);
+  return res.data;
+}
+
 export { auth, db };

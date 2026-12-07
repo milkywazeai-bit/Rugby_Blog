@@ -3,7 +3,7 @@ import {
   serverTimestamp, increment, writeBatch, deleteField, runTransaction
 } from "firebase/firestore";
 import {
-  initFirebase, isConfigured, useEmulator, watchAuth, signInWithGoogle, signInTestUser, logOut, db
+  initFirebase, isConfigured, useEmulator, watchAuth, signInWithGoogle, signInTestUser, logOut, db, callFunction
 } from "./firebase.js";
 import { parseIherbLinks, findUnsupportedLinks, iherbSearchUrl, describeAmount, isIherbUrl } from "./iherb.js";
 import { compressPhoto, isSafePhoto } from "./photo.js";
@@ -1643,10 +1643,61 @@ function setCard(s, actions, where = "x") {
   </details>`;
 }
 
+// ---------- 관리자 → 사용자 통계 ----------
+const adminStats = { data: null, loading: false, error: null };
+async function loadAdminStats() {
+  adminStats.loading = true; adminStats.error = null; renderAdminStats();
+  try { adminStats.data = await callFunction("adminStats"); }
+  catch (e) { console.warn(e); adminStats.error = e && e.code === "functions/permission-denied" ? "관리자만 볼 수 있어요." : "통계를 불러오지 못했어요. 잠시 후 다시 눌러주세요."; }
+  adminStats.loading = false;
+  renderAdminStats();
+}
+function fmtStatDate(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+}
+function agoText(ms) {
+  if (!ms) return "기록 없음";
+  const days = Math.floor((Date.now() - ms) / 86400000);
+  return days <= 0 ? "오늘" : days === 1 ? "어제" : `${days}일 전`;
+}
+function renderAdminStats() {
+  const box = $("#adminStats");
+  const s = adminStats.data;
+  const head = `<div class="rot-top"><p class="hint">구글로 가입한 사람들의 통계예요. 이메일은 일부만 보여요.${s ? ` · ${new Date(s.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} 기준` : ""}</p>
+    <button type="button" class="btn-small" id="statsReload"${adminStats.loading ? " disabled" : ""}>${adminStats.loading ? "불러오는 중…" : "새로고침"}</button></div>`;
+  if (!s) {
+    box.innerHTML = head + (adminStats.error ? `<div class="empty"><strong>${esc(adminStats.error)}</strong></div>` : `<div class="empty"><strong>통계를 불러오는 중이에요…</strong></div>`);
+    return;
+  }
+  const tile = (label, v, sub = "") => `<div class="stat-tile"><span class="stat-label">${label}</span><strong>${v}</strong>${sub ? `<span class="stat-sub">${sub}</span>` : ""}</div>`;
+  const max = Math.max(1, ...s.daily.map((d) => d.count));
+  const W = 300, H = 90, bw = W / s.daily.length;
+  const bars = s.daily.map((d, i) => {
+    const h = Math.round((d.count / max) * (H - 16));
+    return `<rect x="${(i * bw + 1).toFixed(1)}" y="${H - 12 - h}" width="${(bw - 2).toFixed(1)}" height="${Math.max(h, d.count ? 2 : 0)}" rx="2"><title>${fmtStatDate(d.day * 86400000)} ${d.count}명</title></rect>`;
+  }).join("");
+  const first = new Date(s.daily[0].day * 86400000), last = new Date(s.daily[s.daily.length - 1].day * 86400000);
+  box.innerHTML = head + `
+    <div class="stat-grid">${tile("전체 가입자", s.total + "명")}${tile("오늘 신규", s.newToday + "명")}${tile("7일 신규", s.new7 + "명")}${tile("30일 신규", s.new30 + "명")}</div>
+    <div class="h-stat-card"><h3 class="sub-head">최근 30일 가입 추이</h3>
+      <svg class="stat-bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 가입자">${bars}
+        <text x="0" y="${H}" class="stat-axis">${first.getUTCMonth() + 1}/${first.getUTCDate()}</text><text x="${W}" y="${H}" text-anchor="end" class="stat-axis">${last.getUTCMonth() + 1}/${last.getUTCDate()}</text></svg></div>
+    <div class="stat-grid">${tile("오늘 접속", s.active1 + "명")}${tile("7일 접속", s.active7 + "명", s.total ? Math.round((s.active7 / s.total) * 100) + "%" : "")}${tile("30일 접속", s.active30 + "명", s.total ? Math.round((s.active30 / s.total) * 100) + "%" : "")}${tile("알림 켠 사람", s.pushUsers + "명")}</div>
+    <div class="stat-grid">${tile("Family", s.families + "개", s.familyUsers + "명 참여")}${tile("건강 앱 체크인", s.healthUsers + "명", "Vitaday Health")}</div>
+    <div class="h-stat-card"><h3 class="sub-head">최근 가입한 사람</h3>
+      ${s.recent.length ? s.recent.map((u) => `<div class="stat-user"><div><strong>${esc(u.name)}</strong><span class="stat-sub">${esc(u.email)}</span></div><div class="stat-when"><span>가입 ${fmtStatDate(u.created)}</span><span>접속 ${agoText(u.lastActive)}</span></div></div>`).join("") : `<p class="hint">아직 가입한 사람이 없어요.</p>`}
+    </div>
+    <p class="fine">접속은 앱을 열어 로그인 상태가 갱신된 시점 기준이에요.</p>`;
+}
+
 function renderAdmin() {
   document.querySelectorAll("[data-admin-view]").forEach((b) => b.classList.toggle("on", b.dataset.adminView === adminView));
   $("#adminProducts").hidden = adminView !== "products";
   $("#adminSets").hidden = adminView !== "sets";
+  $("#adminStats").hidden = adminView !== "stats";
+  if (adminView === "stats") { renderAdminStats(); if (!adminStats.data && !adminStats.loading && !adminStats.error) loadAdminStats(); }
   renderProducts();
   const box = $("#setAdminList");
   box.innerHTML = state.sets.length
@@ -1695,11 +1746,12 @@ function renderSetPick() {
 }
 
 function handleSetClick(e) {
-  const t = e.target.closest("[data-stock-add],[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
+  const t = e.target.closest("#statsReload,[data-stock-add],[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
   if (!t) return false;
   if (t.dataset.stockAdd) openItemSheet(null, t.dataset.stockAdd);
   else if (t.dataset.extrasView) setExtrasView(t.dataset.extrasView);
   else if (t.dataset.adminView) { adminView = t.dataset.adminView; renderAdmin(); }
+  else if (t.id === "statsReload") loadAdminStats();
   else if (t.id === "setNew") openSetEditor(null);
   else if (t.dataset.setEdit) openSetEditor(t.dataset.setEdit);
   else if (t.dataset.setUse) openSetAdd(t.dataset.setUse);

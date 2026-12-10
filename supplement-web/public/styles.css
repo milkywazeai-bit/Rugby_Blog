@@ -549,6 +549,6 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .stat-user:first-of-type{border-top:none}
 .stat-user>div{display:flex;flex-direction:column;min-width:0}
 .stat-when{align-items:flex-end;font-size:.74rem;color:var(--ink-muted);flex:none}
-.item-links{margin-top:4px}
-.item-side{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
 .cy-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;margin-left:auto}
+.item-pic{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.item-pic .iherb-link{font-size:.72rem}

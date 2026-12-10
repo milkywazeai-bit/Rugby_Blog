@@ -189,11 +189,10 @@ function renderToday() {
       else if (e.status === "SKIPPED") actions = `<button class="chip skipped" data-undo="${esc(e.key)}" title="되돌리기">건너뜀</button>`;
       else actions = `<div class="item-actions"><button class="btn-take" data-take="${esc(e.key)}">완료</button><button class="btn-skip" data-skip="${esc(e.key)}">건너뛰기</button></div>`;
       html += `<div class="item${e.status !== "PENDING" ? " done" : ""}">
-        ${thumbHtml(name, photo)}
+        <div class="item-pic">${thumbHtml(name, photo)}${p ? iherbLinkFor(p.id) : ""}</div>
         <div class="item-body">
           <span class="item-name">${esc(name)}</span>
           <span class="item-meta"><span class="chip kind ${e.kind}">${esc(tag)}</span><span>${esc(when)}</span><span>${fmtNum(e.amount)}${esc(unitOf(e.productId))}</span>${stock}</span>
-          ${p ? `<span class="item-links">${iherbLinkFor(p.id)}</span>` : ""}
         </div>
         ${actions}
       </div>`;
@@ -1511,13 +1510,13 @@ function renderExtras() {
     const name = p ? p.name : it.name || "이름 없음";
     const left = it.productId ? invCount(it.productId) : null;
     return `<div class="item">
-      ${thumbHtml(name, photoFor(it))}
+      <div class="item-pic">${thumbHtml(name, photoFor(it))}${p ? iherbLinkFor(p.id) : ""}</div>
       <button class="item-body" data-edit-item="${esc(it.id)}">
         ${p && p.brand ? `<span class="opt-brand">${esc(p.brand)}</span>` : ""}
         <span class="item-name">${esc(name)}</span>
         <span class="item-meta">${it.setTitle ? `<span class="chip set">${esc(it.setTitle)}</span>` : ""}${extraMeals(it).map((m) => `<span class="chip meal">${mealLabel(m)}</span>`).join("")}${it.memo ? `<span>${esc(it.memo)}</span>` : ""}<span>${esc(daysText(it.days))}</span><span>${fmtNum(extraAmount(it))}${esc(unitOf(it.productId))}씩</span>${left === null ? "" : `<span class="chip stock">재고 ${Math.max(0, left)}</span>`}</span>
       </button>
-      <div class="item-side"><button class="btn-small" data-edit-item="${esc(it.id)}">수정</button>${p ? iherbLinkFor(p.id) : ""}</div>
+      <button class="btn-small" data-edit-item="${esc(it.id)}">수정</button>
     </div>`;
   }).join("");
 }

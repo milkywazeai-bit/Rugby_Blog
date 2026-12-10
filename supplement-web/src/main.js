@@ -193,6 +193,7 @@ function renderToday() {
         <div class="item-body">
           <span class="item-name">${esc(name)}</span>
           <span class="item-meta"><span class="chip kind ${e.kind}">${esc(tag)}</span><span>${esc(when)}</span><span>${fmtNum(e.amount)}${esc(unitOf(e.productId))}</span>${stock}</span>
+          ${p ? `<span class="item-links">${iherbLinkFor(p.id)}</span>` : ""}
         </div>
         ${actions}
       </div>`;
@@ -477,7 +478,7 @@ function itemRows(items, use) {
     const dl = left === null ? null : daysLeft(left, use[it.productId]);
     const low = dl !== null && dl < LOW_DAYS;
     return `<div class="cy-item"><div class="cy-label">${esc(it.label)}<span class="slot-amount">${esc(unitize(it.amount))}</span></div>
-      ${productRow(it.productId, left === null ? "" : `<span class="cy-left${low ? " low" : ""}">재고 ${left}개</span>`)}</div>`;
+      ${productRow(it.productId, `<span class="cy-right">${left === null ? "" : `<span class="cy-left${low ? " low" : ""}">재고 ${left}개</span>`}${iherbLinkFor(it.productId)}</span>`)}</div>`;
   }).join("");
 }
 
@@ -1516,7 +1517,7 @@ function renderExtras() {
         <span class="item-name">${esc(name)}</span>
         <span class="item-meta">${it.setTitle ? `<span class="chip set">${esc(it.setTitle)}</span>` : ""}${extraMeals(it).map((m) => `<span class="chip meal">${mealLabel(m)}</span>`).join("")}${it.memo ? `<span>${esc(it.memo)}</span>` : ""}<span>${esc(daysText(it.days))}</span><span>${fmtNum(extraAmount(it))}${esc(unitOf(it.productId))}씩</span>${left === null ? "" : `<span class="chip stock">재고 ${Math.max(0, left)}</span>`}</span>
       </button>
-      <button class="btn-small" data-edit-item="${esc(it.id)}">수정</button>
+      <div class="item-side"><button class="btn-small" data-edit-item="${esc(it.id)}">수정</button>${p ? iherbLinkFor(p.id) : ""}</div>
     </div>`;
   }).join("");
 }
@@ -1822,7 +1823,7 @@ function renderStockOffers() {
   const famUse = new Set(otherMembers().flatMap((m) => Object.keys((m.status && m.status.use) || {})));
   box.innerHTML = `<div class="stock-card"><h3 class="sub-head">재고에 있는 제품</h3><p class="hint">이미 가지고 있는 제품이에요. 눌러서 바로 추가하세요.</p>
     ${ids.map((pid) => `<div class="stock-row">${productRow(pid)}
-      <div class="stock-meta"><span class="chip stock">재고 ${invCount(pid)}개</span>${famUse.has(pid) ? `<span class="chip">가족이 먹는 중</span>` : ""}
+      <div class="stock-meta"><span class="chip stock">재고 ${invCount(pid)}개</span>${famUse.has(pid) ? `<span class="chip">가족이 먹는 중</span>` : ""}${iherbLinkFor(pid)}
       <button type="button" class="btn-small primary" data-stock-add="${esc(pid)}">추가</button></div></div>`).join("")}</div>`;
 }
 

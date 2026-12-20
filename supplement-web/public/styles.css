@@ -552,3 +552,17 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .cy-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;margin-left:auto}
 .item-pic{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
 .item-pic .iherb-link{font-size:.72rem}
+/* numbered combinations in a set: one box per option, pick one */
+.opt-box{border:1.5px solid var(--border);border-radius:16px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.opt-box[data-set-choose]{cursor:pointer}
+.opt-box.on{border-color:var(--accent);background:var(--accent-soft)}
+.opt-box.common{border-style:dashed}
+.opt-box-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem}
+.opt-box-head .opt-mark{margin:0}
+.opt-box-title{flex:1;min-width:0}
+.opt-box.common .opt-box-head{color:var(--ink-muted);font-size:.8rem}
+.opt-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--ink-muted);flex:none;position:relative}
+.opt-radio.on{border-color:var(--accent)}
+.opt-radio.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+.opt-box-head input[type=radio]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.opt-box .set-add-row{border-top:none;padding-top:0}

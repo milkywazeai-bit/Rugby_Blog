@@ -1632,13 +1632,43 @@ function setItemText(it) {
 const openFolds = new Set();
 function foldAttrs(key) { return `data-fold="${esc(key)}"${openFolds.has(key) ? " open" : ""}`; }
 
+// Sets with alternatives: which numbered option each set has selected (default ①).
+const setChoice = {};
+function setOptions(s) {
+  const nums = [...new Set((s.items || []).map((it) => parseInt(it.opt, 10) || 0).filter((n) => n > 0))].sort((a, b) => a - b);
+  return nums;
+}
+function chosenOpt(s) {
+  const nums = setOptions(s);
+  return nums.includes(setChoice[s.id]) ? setChoice[s.id] : nums[0];
+}
+function setLineHtml(it) {
+  return `<div class="set-line">${productRow(it.productId, iherbLinkFor(it.productId))}<span class="set-dose">${esc(setItemText(it))}</span></div>`;
+}
+// Groups of one set's items: always-included ones, then one box per numbered option.
+function setGroupsHtml(s, pickable) {
+  const items = s.items || [];
+  const common = items.filter((it) => !(parseInt(it.opt, 10) > 0));
+  const sel = chosenOpt(s);
+  return (common.length ? `<div class="opt-box common"><div class="opt-box-head"><span>항상 같이</span></div>${common.map(setLineHtml).join("")}</div>` : "") +
+    setOptions(s).map((n) => {
+      const list = items.filter((it) => parseInt(it.opt, 10) === n);
+      const on = pickable && n === sel;
+      return `<div class="opt-box${on ? " on" : ""}"${pickable ? ` data-set-choose="${esc(s.id)}" data-opt="${n}"` : ""}>
+        <div class="opt-box-head">${pickable ? `<span class="opt-radio${on ? " on" : ""}" role="radio" aria-checked="${on}"></span>` : ""}<span class="opt-mark">${OPT_MARKS[n] || n}</span><span class="opt-box-title">${esc(list.map((it) => it.memo).filter(Boolean).join(" + ") || `${list.length}가지`)}</span></div>
+        ${list.map(setLineHtml).join("")}
+      </div>`;
+    }).join("");
+}
+
 function setCard(s, actions, where = "x") {
   const items = s.items || [];
+  const opts = setHasOptions(s);
   return `<details class="set-card" ${foldAttrs(`set:${where}:${s.id}`)}>
-    <summary class="set-head"><strong>${esc(s.title)}</strong><span class="chip">${items.length}가지</span><span class="fold-icon" aria-hidden="true"></span></summary>
+    <summary class="set-head"><strong>${esc(s.title)}</strong><span class="chip">${opts ? `${setOptions(s).length}개 중 택1` : `${items.length}가지`}</span><span class="fold-icon" aria-hidden="true"></span></summary>
     ${s.note ? `<p class="set-note">${esc(s.note)}</p>` : ""}
-    ${setHasOptions(s) ? `<p class="hint">번호 중 하나를 골라 드세요.</p>` : ""}
-    <div class="set-items">${items.map((it) => `<div class="set-line">${productRow(it.productId, iherbLinkFor(it.productId))}<span class="set-dose">${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${esc(setItemText(it))}</span></div>`).join("")}</div>
+    ${opts ? `<p class="hint">${where === "offer" ? "원하는 조합을 골라 한 번에 추가하세요." : "번호 중 하나를 골라 먹는 세트예요."}</p>` : ""}
+    <div class="set-items">${opts ? setGroupsHtml(s, where === "offer") : items.map(setLineHtml).join("")}</div>
     ${actions}
   </details>`;
 }
@@ -1746,6 +1776,12 @@ function renderSetPick() {
 }
 
 function handleSetClick(e) {
+  const choice = e.target.closest("[data-set-choose]");
+  if (choice && !e.target.closest("a")) {
+    setChoice[choice.dataset.setChoose] = parseInt(choice.dataset.opt, 10);
+    renderSetOffers();
+    return true;
+  }
   const t = e.target.closest("#statsReload,[data-stock-add],[data-extras-view],[data-admin-view],#setNew,[data-set-edit],[data-set-add],[data-set-remove],[data-set-meal],[data-set-delete],[data-set-use]");
   if (!t) return false;
   if (t.dataset.stockAdd) openItemSheet(null, t.dataset.stockAdd);
@@ -1835,7 +1871,7 @@ function renderSetOffers() {
   box.innerHTML = `<h3 class="sub-head">상황별 세트</h3><p class="hint">상황에 맞게 같이 먹는 조합이에요. 한 번에 추가 영양제로 넣을 수 있어요.</p><p class="hint set-disclaimer">질병의 예방·치료를 위한 것이 아니며, 복용 전 전문가와 상담하세요.</p>` +
     state.sets.map((s) => {
       const all = (s.items || []).length && (s.items || []).every((it) => mine.has(it.productId));
-      return setCard(s, `<div class="set-actions">${all ? `<span class="chip taken">모두 추가됨</span>` : ""}<button type="button" class="${all ? "btn-small" : "btn-small primary"}" data-set-use="${esc(s.id)}">${all ? "다시 보기" : "이 세트 한 번에 추가"}</button></div>`, "offer");
+      return setCard(s, `<div class="set-actions">${all ? `<span class="chip taken">모두 추가됨</span>` : ""}<button type="button" class="${all ? "btn-small" : "btn-small primary"}" data-set-use="${esc(s.id)}">${all ? "다시 보기" : setHasOptions(s) ? `${OPT_MARKS[chosenOpt(s)]} 조합 추가` : "이 세트 한 번에 추가"}</button></div>`, "offer");
     }).join("");
 }
 
@@ -1845,20 +1881,32 @@ function openSetAdd(id) {
   const mine = new Set(state.items.map((it) => it.productId));
   const cycleUse = productsInUse({ cycle: state.cycle, extras: [] });
   const choose = setHasOptions(s);
-  const rows = (s.items || []).map((raw, i) => {
+  const sel = choose ? chosenOpt(s) : 0;
+  const row = (raw, i) => {
     const it = cleanSetItem(raw);
     const p = productById(it.productId);
     const reason = mine.has(it.productId) ? "이미 추가 영양제에 있어요" : cycleUse.has(it.productId) ? "유산균 사이클에서 먹고 있어요" : "";
     const stock = invCount(it.productId) ?? (p && p.count) ?? 30;
+    const on = !reason && (!choose || it.opt === 0 || it.opt === sel);
     return `<div class="set-add-row${reason ? " muted" : ""}">
-      <label class="set-add-top"><input type="checkbox" data-set-pick="${i}" ${reason || (choose && it.opt > 1) ? "" : "checked"}>${it.opt ? `<span class="opt-mark">${OPT_MARKS[it.opt] || ""}</span>` : ""}${productRow(it.productId)}</label>
+      <label class="set-add-top"><input type="checkbox" data-set-pick="${i}" data-opt="${it.opt}" ${reason ? "data-blocked" : ""} ${on ? "checked" : ""}>${productRow(it.productId)}</label>
       <div class="set-add-meta"><span class="set-dose">${esc(setItemText(it))}</span>${reason ? `<span class="chip low">${reason}</span>` : ""}</div>
       <label class="mini">가지고 있는 개수 <input type="number" min="0" inputmode="numeric" data-set-stock="${i}" value="${esc(stock)}"></label>
     </div>`;
-  }).join("");
+  };
+  const all = (s.items || []).map((raw, i) => ({ raw, i, opt: parseInt(raw.opt, 10) || 0 }));
+  const rows = !choose ? all.map((x) => row(x.raw, x.i)).join("")
+    : (all.some((x) => !x.opt) ? `<div class="opt-box common"><div class="opt-box-head"><span>항상 같이</span></div>${all.filter((x) => !x.opt).map((x) => row(x.raw, x.i)).join("")}</div>` : "") +
+      setOptions(s).map((n) => {
+        const list = all.filter((x) => x.opt === n);
+        return `<div class="opt-box${n === sel ? " on" : ""}" data-sheet-opt="${n}">
+          <label class="opt-box-head"><input type="radio" name="setOpt" value="${n}" ${n === sel ? "checked" : ""}><span class="opt-mark">${OPT_MARKS[n] || n}</span><span class="opt-box-title">${esc(list.map((x) => x.raw.memo).filter(Boolean).join(" + "))}</span></label>
+          ${list.map((x) => row(x.raw, x.i)).join("")}
+        </div>`;
+      }).join("");
   openSheet(s.title, `<form id="setAddForm" data-set="${esc(s.id)}">
     ${s.note ? `<p class="set-note">${esc(s.note)}</p>` : ""}
-    <p class="hint">${choose ? "번호(①②③…) 중 하나를 골라 체크하세요. " : ""}체크한 제품이 추가 영양제에 매일로 들어가요. 넣은 뒤에 하나씩 수정할 수 있어요.</p>
+    <p class="hint">${choose ? "조합을 하나 고르면 그 묶음이 한 번에 체크돼요. " : ""}체크한 제품이 추가 영양제에 매일로 들어가요. 넣은 뒤에 하나씩 수정할 수 있어요.</p>
     ${rows}
     <div class="sheet-actions"><button type="button" class="btn-secondary" data-close-sheet>취소</button><button type="submit" class="btn-primary">추가하기</button></div>
   </form>`);
@@ -2907,6 +2955,19 @@ function wire() {
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (handleEditorChange(t) || handleRestockChange(t)) return;
+    // 세트 추가 sheet: picking a numbered combination checks exactly that group (plus 항상 같이).
+    if (t.name === "setOpt" && t.closest("#setAddForm")) {
+      const n = parseInt(t.value, 10);
+      const form = t.closest("#setAddForm");
+      const set = state.sets.find((x) => x.id === form.dataset.set);
+      if (set) setChoice[set.id] = n;
+      form.querySelectorAll("[data-set-pick]").forEach((c) => {
+        const o = parseInt(c.dataset.opt, 10) || 0;
+        c.checked = !c.hasAttribute("data-blocked") && (o === 0 || o === n);
+      });
+      form.querySelectorAll("[data-sheet-opt]").forEach((b) => b.classList.toggle("on", parseInt(b.dataset.sheetOpt, 10) === n));
+      return;
+    }
     if (t.matches("[data-photo-input]")) {
       handlePhotoInput(t, (data) => {
         sheetPhoto = data;

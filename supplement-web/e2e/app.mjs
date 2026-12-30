@@ -67,7 +67,7 @@ async function scenario(name, fn, opts = {}) {
 }
 
 const PHOTO = "";
-for (const [id, name] of [["omega", "오메가3"], ["mag", "마그네슘"], ["zinc", "아연"], ["ginkgo", "은행잎"]]) await put(`products/${id}`, { name, brand: "Test", count: 60, form: "캡슐", url: "https://kr.iherb.com/pr/x/1", photo: PHOTO });
+for (const [id, name] of [["omega", "오메가3"], ["mag", "마그네슘"], ["zinc", "아연"], ["long", "Advanced B Complex 고함량 비타민 복합체"], ["ginkgo", "은행잎"]]) await put(`products/${id}`, { name, brand: "Test", count: 60, form: "캡슐", url: "https://kr.iherb.com/pr/x/1", photo: PHOTO });
 const setItem = (productId, opt, memo) => ({ productId, perDose: 1, meals: ["lunch"], memo, opt });
 await put("sets/s1", { title: "조합 세트", note: "", items: [setItem("zinc", 1, "아연"), setItem("ginkgo", 2, "은행잎"), setItem("zinc", 2, "아연")] });
 
@@ -173,6 +173,27 @@ const all = [
     await page.locator("[data-me-fold='notify']").scrollIntoViewIfNeeded();
     await shot("notify");
   }, { timezoneId: "Europe/Paris" }],
+  // 318px is a normal phone with the browser zoomed to 120%.
+  ["narrow", async ({ page, check, tab, login, seed, shot }) => {
+    const me = await login(); await seed();
+    await put(`users/${me}/items/i3`, { name: "Advanced B Complex 고함량 비타민 복합체", productId: "long", perDose: 1, meals: ["morning"], days: EVERY, createdDay: 1 });
+    await put(`users/${me}/inventory/long`, { count: 321 });
+    await page.waitForSelector("[data-take='ex-i3']");
+    await page.waitForFunction(() => document.querySelector("#todayList").textContent.includes("재고 321"));
+    for (const width of [318, 360, 383]) {
+      await page.setViewportSize({ width, height: 760 });
+      const m = await page.evaluate(() => {
+        const name = document.querySelector(".brand-name span:last-child"), item = document.querySelector("[data-take='ex-i3']").closest(".item");
+        return { oneLine: name.getClientRects().length === 1 && name.offsetHeight < parseFloat(getComputedStyle(name).fontSize) * 1.6,
+          clear: name.getBoundingClientRect().right <= document.querySelector(".top-right").getBoundingClientRect().left,
+          fits: document.documentElement.scrollWidth <= innerWidth, h: item.offsetHeight, body: item.querySelector(".item-body").offsetWidth };
+      });
+      check(`${width}px: the name stays on one line, nothing overflows, cards stay compact`, m.oneLine && m.clear && m.fits && m.h < 175 && m.body >= 100, JSON.stringify(m));
+      await shot("narrow-" + width);
+      for (const k of ["rotation", "extras", "inventory", "me"]) { await tab(k); check(`${width}px: ${k} fits`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
+      await tab("today");
+    }
+  }],
   ["health", async ({ page, check, text, login, seed }) => {
     const me = await login(HEALTH); await seed();
     await page.click("[data-ci-cond='4']");

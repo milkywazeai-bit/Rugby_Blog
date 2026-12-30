@@ -600,3 +600,21 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 }
 .date.zone{font-size:.72rem;opacity:.85;margin-top:1px}
 .chip.meal{margin-top:0}
+.promo-card{background:var(--surface);border:1.5px solid var(--accent);border-radius:var(--radius-card);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.promo-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.promo-top strong{display:block;font-size:1.02rem;letter-spacing:-.02em}
+.promo-max{display:block;font-size:.84rem;font-weight:600;color:var(--accent);margin:1px 0}
+.promo-facts{font-size:.78rem;color:var(--ink-muted)}
+.promo-code{flex:none;border:1.5px dashed var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:8px 12px;font:inherit;font-weight:800;letter-spacing:.02em;display:flex;flex-direction:column;align-items:center;line-height:1.2;cursor:pointer}
+.promo-code small{font-size:.66rem;font-weight:600}
+.promo-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.promo-card details{margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
+.promo-card summary{list-style:none;display:flex;align-items:center;gap:6px;font-size:.86rem;font-weight:600;cursor:pointer}
+.promo-card summary::-webkit-details-marker{display:none}
+.promo-card summary .fold-icon{margin-left:auto}
+.promo-row{display:flex;align-items:center;gap:10px;padding:8px 0 0;font-size:.86rem}
+.promo-row .opt-name{flex:1;min-width:0}
+.promo-days{color:var(--warn);font-size:.78rem;white-space:nowrap}
+.promo-card .fine{font-size:.74rem;color:var(--ink-muted);margin:10px 0 0;line-height:1.5}
+.promo-none{margin:0 0 10px}
+.check-row+.check-row{margin-top:10px}

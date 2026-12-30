@@ -32,6 +32,11 @@ service cloud.firestore {
     }
 
     // Shared probiotic rotation plan: everyone signed in reads it, only admins change it.
+    // Current iHerb promo codes, written by the server only.
+    match /config/promo {
+      allow read: if signedIn();
+      allow write: if false;
+    }
     match /config/rotation {
       allow read: if signedIn();
       allow write: if isAdmin()

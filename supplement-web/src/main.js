@@ -12,6 +12,7 @@ import { parseShot, photoRect, matchProduct } from "./shot.js";
 import { zoneLabel, zoneName } from "./tz.js";
 import { packList, MAX_TRIP_DAYS } from "./travel.js";
 import { againMinutes } from "./reminders.js";
+import { currentPromo, promoGrade, GRADE_TEXT, endText, withPromo } from "./promo.js";
 import { mealOfKey, dayStats, dayLevel, streak, weekRates, productConsistency, monthGrid } from "./history.js";
 import {
   defaultPlan, validPlan, methodIndexOf, nextCycle, dailyUse, remaining, cycleStatus, itemsFromPicks, defaultPicks,
@@ -40,6 +41,7 @@ const state = {
   planLoaded: false,
   cycle: null,
   cycleLoaded: false,
+  promos: [],
   tab: "today",
   productQuery: ""
 };
@@ -61,8 +63,10 @@ function hashColor(name) {
 }
 function isAdmin() { return !!(state.user && state.adminUids && state.adminUids.includes(state.user.uid)); }
 function productById(id) { return state.products.find((p) => p.id === id) || null; }
+function promoNow() { return currentPromo(state.promos, epochDay()); }
 function safeIherbUrl(url, name) {
-  return isIherbUrl(url) ? new URL(url).href : iherbSearchUrl(name);
+  // Every iHerb link in the app carries today's promo code, so the cart already has it.
+  return withPromo(isIherbUrl(url) ? new URL(url).href : iherbSearchUrl(name), promoNow());
 }
 function photoFor(item) {
   const p = item.productId ? productById(item.productId) : null;
@@ -269,6 +273,7 @@ async function runFromNotification() {
     if (d) { d.open = true; d.scrollIntoView({ block: "start" }); }
     return;
   }
+  if (tab === "promo") { switchTab("inventory"); return; }
   if (!take || !MEALS.some((m) => m.key === take.meal)) return;
   switchTab("today");
   const label = mealLabel(take.meal);
@@ -2348,12 +2353,39 @@ function renderNotify() {
   const again = againMinutes(state.settings);
   document.querySelectorAll("[data-again]").forEach((b) => b.classList.toggle("on", Number(b.dataset.again) === again));
   $("#lowAlert").checked = !(state.settings && state.settings.lowAlert === false);
+  $("#promoAlert").checked = !!(state.settings && state.settings.promoAlert === true);
   const tz = state.settings && state.settings.tz;
   $("#tzLine").textContent = tz ? `지금 기준: ${zoneLabel(tz)} 시간. 해외에 가면 앱을 열 때 자동으로 바뀌어요.` : "";
 }
 async function saveNotifyOption(data, msg) {
   try { await setDoc(settingsRef(), { ...data, updatedAt: serverTimestamp() }, { merge: true }); toast(msg); }
   catch (e) { fail(e); renderNotify(); }
+}
+
+// ---------- 할인 코드 (재고 탭) ----------
+const PROMO_SOON = 30; // days of stock left that make a product worth buying in a sale
+let promoOpen = false;
+function renderPromo() {
+  const box = $("#promoCard");
+  const day = epochDay();
+  const p = promoNow();
+  if (!p) {
+    box.innerHTML = state.promos.length ? `<p class="hint promo-none">🏷️ 지금 확인된 아이허브 할인 코드가 없어요. 새 코드가 뜨면 여기에 나와요.</p>` : "";
+    return;
+  }
+  const grade = promoGrade(state.promos, p, day);
+  const last = typeof p.ends === "number" && p.ends - day <= 1;
+  const soon = inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < PROMO_SOON && productById(r.pid));
+  const facts = [endText(p), p.minWon ? `${p.minWon / 10000}만원 이상` : "", p.appOnly ? "아이허브 앱에서만" : ""].filter(Boolean).join(" · ");
+  const source = /^https:\/\/blog\.naver\.com\//.test(p.link || "") ? ` <a class="iherb-link" href="${esc(p.link)}" target="_blank" rel="noopener">출처</a>` : "";
+  box.innerHTML = `<div class="promo-card"><div class="promo-top"><div><strong>아이허브 할인 코드</strong><span class="promo-max">제품마다 다름 · 최대 ${p.percent}%</span><span class="promo-facts">${esc(facts)}</span></div>
+      <button type="button" class="promo-code" id="promoCopy" aria-label="코드 복사">${esc(p.code)}<small>복사</small></button></div>
+    <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">곧 마감 · 새벽에 끝날 수 있어요</span>` : ""}</div>
+    ${soon.length ? `<details id="promoSoon"${promoOpen ? " open" : ""}><summary>곧 살 제품 <b>${soon.length}개</b> 실제 할인 확인하기<span class="fold-icon" aria-hidden="true"></span></summary>
+      ${soon.map((r) => `<div class="promo-row"><span class="opt-name">${esc(productById(r.pid).name)}</span><span class="promo-days">약 ${r.days}일 치</span>${iherbLinkFor(r.pid)}</div>`).join("")}</details>` : ""}
+    <p class="fine">제품마다 할인율이 다르고 적용 안 되는 제품도 많아요. ${p.appOnly ? "아이허브 앱에서 코드를 넣고" : "앱 안의 아이허브 링크로 열면 코드가 같이 넘어가니,"} 장바구니에서 실제 가격을 확인하세요.${source}</p></div>`;
+  const d = $("#promoSoon");
+  if (d) d.addEventListener("toggle", () => { promoOpen = d.open; });
 }
 
 // ---------- 여행 준비 ----------
@@ -2433,6 +2465,7 @@ function renderAll() {
   renderSetOffers();
   renderStockOffers();
   renderInventory();
+  renderPromo();
   renderFamilyToday();
   $("#resetExtras").hidden = !state.items.length;
   $("#resetInventory").hidden = !Object.keys(state.inventory).length;
@@ -2886,6 +2919,8 @@ function subscribe(uid) {
     state.sets = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.title || "").localeCompare(b.title || "", "ko"));
     renderAll();
   }, fail));
+  // Not worth an error message: without it the links simply carry no code.
+  unsubs.push(onSnapshot(doc(db, "config", "promo"), (s) => { state.promos = s.exists() ? s.data().codes || [] : []; renderAll(); }, (e) => console.warn(e)));
   unsubs.push(onSnapshot(collection(db, "products"), (s) => {
     state.products = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.brand + a.name).localeCompare(b.brand + b.name, "ko"));
     renderAll();
@@ -3010,6 +3045,10 @@ function wire() {
   $("#extraAdd").addEventListener("click", openProductPicker);
   $("#invRestock").addEventListener("click", () => openRestockSheet());
   $("#tripOpen").addEventListener("click", openTrip);
+  $("#promoCard").addEventListener("click", (e) => {
+    const p = e.target.closest("#promoCopy") && promoNow();
+    if (p) copyText(p.code, `${p.code} 코드를 복사했어요.`);
+  });
   $("#notifyOpts").addEventListener("click", (e) => {
     const b = e.target.closest("[data-again]");
     if (!b) return;
@@ -3114,6 +3153,7 @@ function wire() {
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (handleEditorChange(t) || handleRestockChange(t) || handleTripChange(t)) return;
+    if (t.id === "promoAlert") { saveNotifyOption({ promoAlert: t.checked }, t.checked ? "새 할인 코드가 뜨면 알려드릴게요." : "할인 코드 알림을 껐어요."); return; }
     if (t.id === "lowAlert") { saveNotifyOption({ lowAlert: t.checked }, t.checked ? "재고가 줄면 알려드릴게요." : "재고 알림을 껐어요."); return; }
     // 세트 추가 sheet: picking a numbered combination checks exactly that group (plus 항상 같이).
     if (t.name === "setOpt" && t.closest("#setAddForm")) {

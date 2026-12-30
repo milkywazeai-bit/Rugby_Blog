@@ -2,6 +2,7 @@
 // service. Three-person cases cover time zones, 다시 알림 and 재고 알림.
 import { createRequire } from "module";
 import { runReminders } from "../functions/src/run-reminders.js";
+import { runPromo } from "../functions/src/run-promo.js";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
@@ -61,4 +62,27 @@ check("다시 알림: only who turned it on and still hasn't taken it", meal(o) 
 check("다시 알림 is not repeated", (await run("2026-01-10T12:37:00Z")).length === 0);
 o = await run("2026-01-11T11:31:00Z");
 check("next day: lunch again, low stock not repeated within a week", meal(o).includes("low") && !o.some((x) => x.tab === "low"), J(o));
+
+// ---- 할인 코드: a new post in the feed reaches only the people who asked
+const item = (n, title, code, date) => `<item><title><![CDATA[${title}]]></title><link>https://blog.naver.com/b/${n}</link><description>코드는 ${code}</description><pubDate>${date}</pubDate></item>`;
+let feed = item(1, "아이허브 20% 할인(1월 12일까지)", "FIRST20", "Fri, 09 Jan 2026 09:00:00 +0900");
+const promo = async (iso) => {
+  const out = [];
+  await runPromo({ db, now: new Date(iso), stamp: () => new Date(), fetchFeed: async () => feed, log: { warn() {}, error: (m, x) => out.push({ to: "ERROR", x }) },
+    send: async (sub, payload) => { out.push({ to: sub.endpoint, ...JSON.parse(payload) }); } });
+  return out;
+};
+await person("wants", { tz: "Asia/Seoul", promoAlert: true }, 12);
+check("first look only fills the list", (await promo("2026-01-10T01:07:00Z")).length === 0 && (await db.doc("config/promo").get()).data().codes[0].code === "FIRST20");
+feed = item(2, "아이허브 30% 할인(1월 15일까지)", "NEW30", "Sat, 10 Jan 2026 10:00:00 +0900") + feed;
+o = await promo("2026-01-10T02:07:00Z");
+check("a new code is announced only to who turned it on, as a per-product ceiling, with what runs out soon",
+  o.length === 1 && o[0].to === "wants" && /제품별 최대 30%/.test(o[0].title) && /NEW30 · 1월 15일까지/.test(o[0].body) && /오메가3/.test(o[0].body) && o[0].tab === "promo", J(o));
+check("announced once", (await promo("2026-01-10T03:07:00Z")).length === 0);
+await person("low2", { tz: "Europe/Paris" }, 5);
+o = await run("2026-01-10T11:31:00Z");
+check("a low-stock notice mentions the live code", /NEW30, 제품별 최대 30%/.test((o.find((x) => x.to === "low2" && x.tab === "low") || {}).body || ""), J(o));
+feed = "<rss></rss>";
+await promo("2026-01-11T03:07:00Z");
+check("an empty feed doesn't wipe what we have", (await db.doc("config/promo").get()).data().codes.length === 2);
 process.exit(failed ? 1 : 0);

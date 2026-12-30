@@ -60,7 +60,7 @@ export function lowStock({ mine, use, counts, lowSent = {}, day, below = 10, rep
     .filter((r) => r.days < below && !(typeof lowSent[r.pid] === "number" && Math.abs(day - lowSent[r.pid]) < repeatDays))
     .sort((a, b) => a.days - b.days);
 }
-export function lowStockMessage(rows, nameOf) {
+export function lowStockMessage(rows, nameOf, promo = null) {
   const first = rows.slice(0, 3).map((r) => `${nameOf(r.pid)} ${r.days > 0 ? r.days + "일 치" : "다 떨어짐"}`).join(", ");
-  return { title: "영양제가 곧 떨어져요", body: first + (rows.length > 3 ? ` 외 ${rows.length - 3}개` : "") + " · 눌러서 아이허브에서 주문하기", tag: "low-stock" };
+  return { title: "영양제가 곧 떨어져요", body: first + (rows.length > 3 ? ` 외 ${rows.length - 3}개` : "") + (promo ? ` · 지금 할인 코드(${promo.code}, 제품별 최대 ${promo.percent}%)가 있어요` : " · 눌러서 아이허브에서 주문하기"), tag: "low-stock" };
 }

@@ -3,6 +3,23 @@
 // Firestore emulator with a fake `send` (see e2e/reminders.mjs).
 import { localParts, dueReminders, sentKey, mealReminder, lowStock, lowStockMessage } from "../../src/reminders.js";
 import { dailyUseAll } from "../../src/schedule.js";
+import { currentPromo } from "../../src/promo.js";
+
+// Shared stock and everyone's daily use when the person is in a Family, else their own.
+export async function stockFor(db, uid, mine) {
+  const fam = (await db.collection("families").where("members", "array-contains", uid).limit(1).get()).docs[0];
+  const inv = await (fam ? fam.ref : db.collection("users").doc(uid)).collection("inventory").get();
+  const counts = Object.fromEntries(inv.docs.map((d) => [d.id, d.data().count]));
+  const use = { ...mine };
+  if (fam) {
+    const members = fam.data().members || [];
+    for (const s of (await fam.ref.collection("status").get()).docs) {
+      if (s.id === uid || !members.includes(s.id)) continue;
+      for (const [pid, n] of Object.entries(s.data().use || {})) if (typeof n === "number") use[pid] = (use[pid] || 0) + n;
+    }
+  }
+  return { counts, use };
+}
 
 export async function runReminders({ db, now, send, log, stamp }) {
   const subs = await db.collectionGroup("push").get();
@@ -28,22 +45,6 @@ export async function runReminders({ db, now, send, log, stamp }) {
         else log.warn("push failed", { uid, status: err.statusCode });
       }
     }
-  }
-
-  // Shared stock and everyone's daily use when the person is in a Family, else their own.
-  async function stockFor(uid, mine) {
-    const fam = (await db.collection("families").where("members", "array-contains", uid).limit(1).get()).docs[0];
-    const inv = await (fam ? fam.ref : db.collection("users").doc(uid)).collection("inventory").get();
-    const counts = Object.fromEntries(inv.docs.map((d) => [d.id, d.data().count]));
-    const use = { ...mine };
-    if (fam) {
-      const members = fam.data().members || [];
-      for (const s of (await fam.ref.collection("status").get()).docs) {
-        if (s.id === uid || !members.includes(s.id)) continue;
-        for (const [pid, n] of Object.entries(s.data().use || {})) if (typeof n === "number") use[pid] = (use[pid] || 0) + n;
-      }
-    }
-    return { counts, use };
   }
 
   for (const [uid, devices] of byUser) {
@@ -86,10 +87,12 @@ export async function runReminders({ db, now, send, log, stamp }) {
       if (settings.lowAlert !== false && lowDay !== day) {
         lowDay = day;
         const mine = dailyUseAll({ cycle, extras });
-        const { counts, use } = await stockFor(uid, mine);
+        const { counts, use } = await stockFor(db, uid, mine);
         const rows = lowStock({ mine, use, counts, lowSent, day });
         if (rows.length) {
-          await deliver(uid, devices, { ...lowStockMessage(rows, (pid) => products.get(pid) || "영양제"), url: "./?tab=low", tab: "low" });
+          const promoSnap = await db.collection("config").doc("promo").get();
+          const promo = promoSnap.exists ? currentPromo(promoSnap.data().codes, day) : null;
+          await deliver(uid, devices, { ...lowStockMessage(rows, (pid) => products.get(pid) || "영양제", promo), url: "./?tab=low", tab: "low" });
           for (const r of rows) lowSent[r.pid] = day;
         }
       }

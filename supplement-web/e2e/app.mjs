@@ -71,6 +71,11 @@ for (const [id, name] of [["omega", "오메가3"], ["mag", "마그네슘"], ["zi
 const setItem = (productId, opt, memo) => ({ productId, perDose: 1, meals: ["lunch"], memo, opt });
 await put("sets/s1", { title: "조합 세트", note: "", items: [setItem("zinc", 1, "아연"), setItem("ginkgo", 2, "은행잎"), setItem("zinc", 2, "아연")] });
 
+// 할인 코드: one live code, one finished, a year of ordinary ones to compare with
+const kstDay = epochDay();
+const code = (c, percent, posted, ends) => ({ code: c, percent, posted: kstDay - posted, ends: kstDay + ends, all: true, appOnly: false, closed: false, minWon: 0, title: "t", link: "https://blog.naver.com/b/" + c });
+await put("config/promo", { codes: [code("LIVE30", 30, 3, 1), code("GONE40", 28, 20, -10), ...[60, 90, 120, 150, 180].map((d, i) => code("OLD" + i, 20, d, 5 - d))] });
+
 const all = [
   ["basics", async ({ page, check, text, tab, login, seed, shot, uid, ...t }) => {
     const me = await login(); await seed();
@@ -144,6 +149,24 @@ const all = [
     check("먹었어요 takes from the Family stock", await toast("먹은 걸로") && (await until(() => count("families/f1/inventory/omega"), 8)) === 8);
     check("and not from a personal one", Number.isNaN(await count(`users/${me}/inventory/omega`)));
   }],
+  ["promo", async ({ page, ctx, check, text, tab, toast, login, seed, shot }) => {
+    await login(); await seed();
+    await page.waitForSelector("[data-take='ex-i1']");
+    const url = await page.getAttribute(".item-pic .iherb-link", "href");
+    check("iHerb links carry the live code", url === "https://kr.iherb.com/pr/x/1?pcode=LIVE30", url);
+    await tab("inventory"); await page.waitForSelector(".promo-card");
+    const s = await text("#promoCard");
+    check("shown as a per-product ceiling, never as a flat discount", s.includes("제품마다 다름 · 최대 30%") && s.includes("적용 안 되는 제품도 많아요") && !s.includes("GONE40"), s);
+    check("compares with the past year and warns it is ending", s.includes("최근 1년 중 가장 높아요") && s.includes("곧 마감"), s);
+    await page.click("#promoSoon summary");
+    check("lists what runs out within a month", (await page.$$("#promoSoon .promo-row")).length === 1 && (await text("#promoSoon")).includes("오메가3") && (await text("#promoSoon")).includes("5일 치"), await text("#promoSoon"));
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+    await page.click("#promoCopy");
+    check("the code can be copied", await toast("LIVE30 코드를 복사했어요"));
+    await shot("promo");
+    await page.setViewportSize({ width: 318, height: 760 });
+    check("fits at 120% zoom", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }],
   ["trip", async ({ page, check, text, tab, login, seed, shot, toast }) => {
     const me = await login(); await seed();
     await page.waitForSelector("[data-take='ex-i1']");
@@ -185,6 +208,9 @@ const all = [
     check("defaults: no second reminder, stock notice on", (await text("[data-again].on")) === "안 함" && await page.isChecked("#lowAlert"));
     await page.click("[data-again='60']");
     check("다시 알림 is saved", (await until(() => setting("remindAgain"), "60")) === "60" && (await text("[data-again].on")) === "1시간 뒤");
+    check("할인 코드 알림 is off until asked for", !(await page.isChecked("#promoAlert")));
+    await page.click("#promoAlert");
+    check("and can be turned on", (await until(() => setting("promoAlert"), true)) === true);
     await page.click("#lowAlert");
     check("stock notice can be turned off", (await until(() => setting("lowAlert"), false)) === false);
     await page.locator("[data-me-fold='notify']").scrollIntoViewIfNeeded();

@@ -80,6 +80,12 @@ test("only the admin edits the shared rotation; everyone signed in reads it", as
   await denied(getDoc(doc(stranger.db, "config", "rotation")));
 });
 
+test("promo codes are readable when signed in and written by nobody from the app, not even the admin", async () => {
+  await getDoc(doc(friend.db, "config", "promo"));
+  await denied(setDoc(doc(owner.db, "config", "promo"), { codes: [] }));
+  await denied(getDoc(doc(stranger.db, "config", "promo")));
+});
+
 test("only the admin edits 상황별 세트; everyone signed in reads them", async () => {
   const set = { title: "운동 부스터", note: "운동 전 공복", items: [{ productId: "p1", perDose: 2, meals: ["morning"], memo: "" }] };
   await setDoc(doc(owner.db, "sets", "s1"), set);

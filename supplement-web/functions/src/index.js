@@ -11,6 +11,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import webpush from "web-push";
 import { runReminders } from "./run-reminders.js";
+import { runPromo, PROMO_FEED } from "./run-promo.js";
 import { signupStats } from "../../src/admin-stats.js";
 
 initializeApp();
@@ -27,6 +28,24 @@ export const mealReminders = onSchedule(
       send: (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: "high" })
     });
     if (sent) logger.info("reminders sent", { sent });
+  }
+);
+
+// New iHerb Korea promo codes, looked up once an hour in the daytime from a blog's RSS feed.
+export const promoWatch = onSchedule(
+  { schedule: "7 8-22 * * *", timeZone: "Asia/Seoul", region: "asia-northeast3", secrets: [VAPID_PRIVATE_KEY], memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
+  async () => {
+    webpush.setVapidDetails("https://vitaday.web.app", VAPID_PUBLIC_KEY.value(), VAPID_PRIVATE_KEY.value());
+    const sent = await runPromo({
+      db, now: new Date(), log: logger, stamp: () => FieldValue.serverTimestamp(),
+      fetchFeed: async () => {
+        const r = await fetch(PROMO_FEED, { headers: { "User-Agent": "VitadayPromo/1.0 (+https://vitaday.web.app)" }, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error("promo feed " + r.status);
+        return r.text();
+      },
+      send: (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 6 * 3600, urgency: "normal" })
+    });
+    if (sent) logger.info("promo notices sent", { sent });
   }
 );
 

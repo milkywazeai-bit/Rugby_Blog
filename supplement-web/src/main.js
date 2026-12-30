@@ -1588,7 +1588,6 @@ function renderProductPicker(q) {
   const box = $("#pickList");
   if (!box) return;
   const query = q.trim().toLowerCase();
-  const mine = new Set(state.items.map((it) => it.productId).filter(Boolean));
   // 유산균 사이클 products are managed in their own tab, so they are not offered here.
   const cycleIds = planProductIds(state.plan || defaultPlan());
   const onHand = (p) => (invCount(p.id) || 0) > 0 ? 1 : 0;
@@ -1597,13 +1596,30 @@ function renderProductPicker(q) {
   box.innerHTML = list.length ? list.map((p) => `<button type="button" class="opt pick-row" data-pick-product="${esc(p.id)}">
       ${thumbHtml(p.name, isSafePhoto(p.photo) ? p.photo : null, "opt-photo")}
       <span class="opt-text">${p.brand ? `<span class="opt-brand">${esc(p.brand)}</span>` : ""}<span class="opt-name">${esc(p.name)}</span><span class="opt-brand">${esc(describeAmount(p))}</span></span>
-      ${mine.has(p.id) ? `<span class="chip taken">추가됨</span>` : onHand(p) ? `<span class="chip stock">재고 ${invCount(p.id)}</span>` : ""}
+      ${takenItem(p.id) ? `<span class="chip taken">추가됨</span>` : onHand(p) ? `<span class="chip stock">재고 ${invCount(p.id)}</span>` : ""}
     </button>`).join("")
     : `<p class="mc-note">${query ? `"${esc(q)}"에 맞는 제품이 없어요.` : "제품 목록이 비어 있어요."}${isAdmin() ? " 관리자 탭에서 추가할 수 있어요." : " 관리자에게 추가를 요청해주세요."}</p>`;
 }
 
 // Step 2: how much, when, which days, and how many are on hand.
+// One product is taken as one entry (several meals go inside it). The same iHerb product
+// listed twice in the catalog counts as the same one.
+function takenItem(pid) {
+  const p = productById(pid);
+  return state.items.find((it) => it.productId && (it.productId === pid
+    || (p && p.iherbId && (productById(it.productId) || {}).iherbId === p.iherbId))) || null;
+}
+// A fixed id per product, so a double tap or two phones can't create a second entry.
+function newItemRef(uid, pid) {
+  const col = collection(db, "users", uid, "items");
+  return pid ? doc(col, "p-" + pid) : doc(col);
+}
+
 function openItemSheet(itemId, fromProductId) {
+  if (!itemId && fromProductId) {
+    const have = takenItem(fromProductId);
+    if (have) { itemId = have.id; fromProductId = null; toast("이미 먹고 있는 제품이라 수정 화면을 열었어요."); }
+  }
   const it = itemId ? state.items.find((x) => x.id === itemId) : null;
   const prod = productById(fromProductId || (it && it.productId));
   const base = it || { perDose: 1, meal: "lunch", days: [1, 2, 3, 4, 5, 6, 7], productId: prod ? prod.id : null };
@@ -1645,10 +1661,11 @@ async function saveItemForm(form) {
   const perDose = Math.max(0.5, parseFloat($("#fDose").value) || 1);
   const data = { name, productId: pid, perDose, meals, days, memo: ($("#fMemo").value || "").trim().slice(0, 40) };
   const uid = state.user.uid;
+  if (!form.dataset.id && pid && takenItem(pid)) { closeSheet(); setExtrasView("mine"); toast("이미 나의 영양제에 있어요. 바꾸려면 수정을 눌러주세요."); return; }
   try {
     const batch = writeBatch(db);
     if (form.dataset.id) batch.update(doc(db, "users", uid, "items", form.dataset.id), { ...data, timeMinutes: deleteField(), meal: deleteField() });
-    else batch.set(doc(collection(db, "users", uid, "items")), { ...data, createdDay: epochDay(), createdAt: serverTimestamp() });
+    else batch.set(newItemRef(uid, pid), { ...data, createdDay: epochDay(), createdAt: serverTimestamp() });
     const stockInput = $("#fStock");
     if (pid && stockInput && stockInput.value !== "") {
       batch.set(invDoc(pid), { count: Math.max(0, parseInt(stockInput.value, 10) || 0), updatedAt: serverTimestamp() }, { merge: true });
@@ -1900,10 +1917,9 @@ async function saveSet() {
 
 // 추가하기: products already on hand (재고) that are not taken yet, ready to add in one tap.
 function stockOfferIds() {
-  const mine = new Set(state.items.map((it) => it.productId).filter(Boolean));
   const cycleIds = planProductIds(state.plan || defaultPlan());
   return Object.entries(state.inventory)
-    .filter(([pid, n]) => typeof n === "number" && n > 0 && !mine.has(pid) && !cycleIds.has(pid) && productById(pid))
+    .filter(([pid, n]) => typeof n === "number" && n > 0 && !takenItem(pid) && !cycleIds.has(pid) && productById(pid))
     .sort((a, b) => b[1] - a[1])
     .map(([pid]) => pid);
 }
@@ -1924,10 +1940,9 @@ function renderSetOffers() {
   const box = $("#setOffers");
   if (!state.sets.length) { box.innerHTML = ""; box.hidden = true; return; }
   box.hidden = false;
-  const mine = new Set(state.items.map((it) => it.productId));
   box.innerHTML = `<h3 class="sub-head">상황별 세트</h3><p class="hint">상황에 맞게 같이 먹는 조합이에요. 한 번에 추가 영양제로 넣을 수 있어요.</p><p class="hint set-disclaimer">질병의 예방·치료를 위한 것이 아니며, 복용 전 전문가와 상담하세요.</p>` +
     state.sets.map((s) => {
-      const all = (s.items || []).length && (s.items || []).every((it) => mine.has(it.productId));
+      const all = (s.items || []).length && (s.items || []).every((it) => takenItem(it.productId));
       return setCard(s, `<div class="set-actions">${all ? `<span class="chip taken">모두 추가됨</span>` : ""}<button type="button" class="${all ? "btn-small" : "btn-small primary"}" data-set-use="${esc(s.id)}">${all ? "다시 보기" : setHasOptions(s) ? `${OPT_MARKS[chosenOpt(s)]} 조합 추가` : "이 세트 한 번에 추가"}</button></div>`, "offer");
     }).join("");
 }
@@ -1935,14 +1950,13 @@ function renderSetOffers() {
 function openSetAdd(id) {
   const s = state.sets.find((x) => x.id === id);
   if (!s) return;
-  const mine = new Set(state.items.map((it) => it.productId));
   const cycleUse = productsInUse({ cycle: state.cycle, extras: [] });
   const choose = setHasOptions(s);
   const sel = choose ? chosenOpt(s) : 0;
   const row = (raw, i) => {
     const it = cleanSetItem(raw);
     const p = productById(it.productId);
-    const reason = mine.has(it.productId) ? "이미 추가 영양제에 있어요" : cycleUse.has(it.productId) ? "유산균 사이클에서 먹고 있어요" : "";
+    const reason = takenItem(it.productId) ? "이미 추가 영양제에 있어요" : cycleUse.has(it.productId) ? "유산균 사이클에서 먹고 있어요" : "";
     const stock = invCount(it.productId) ?? (p && p.count) ?? 30;
     const on = !reason && (!choose || it.opt === 0 || it.opt === sel);
     return `<div class="set-add-row${reason ? " muted" : ""}">
@@ -1972,14 +1986,16 @@ function openSetAdd(id) {
 async function saveSetAdd(form) {
   const s = state.sets.find((x) => x.id === form.dataset.set);
   if (!s) return;
-  const picked = [...form.querySelectorAll("[data-set-pick]:checked")].map((c) => parseInt(c.dataset.setPick, 10));
+  const seen = new Set();
+  const picked = [...form.querySelectorAll("[data-set-pick]:checked")].map((c) => parseInt(c.dataset.setPick, 10))
+    .filter((i) => { const pid = s.items[i].productId; if (seen.has(pid) || takenItem(pid)) return false; seen.add(pid); return true; });
   if (!picked.length) { toast("추가할 제품을 하나 이상 체크해주세요."); return; }
   const uid = state.user.uid;
   const batch = writeBatch(db);
   for (const i of picked) {
     const it = cleanSetItem(s.items[i]);
     const p = productById(it.productId);
-    batch.set(doc(collection(db, "users", uid, "items")), {
+    batch.set(newItemRef(uid, it.productId), {
       name: p ? p.name : "", productId: it.productId, perDose: it.perDose, meals: it.meals, days: [1, 2, 3, 4, 5, 6, 7],
       memo: it.memo, setId: s.id, setTitle: s.title, createdDay: epochDay(), createdAt: serverTimestamp()
     });
@@ -2372,7 +2388,8 @@ function renderTrip() {
   const rows = tripRows();
   if (!rows.length) { box.innerHTML = `<p class="mc-note">이 기간에 먹을 영양제가 없어요.</p>`; return; }
   const short = rows.filter((r) => r.short > 0).length;
-  box.innerHTML = `<div class="trip-sum"><strong>${n}일 치 · ${rows.length}가지</strong>${short ? `<span class="chip low">${short}가지 모자라요</span>` : `<span class="chip taken">재고로 충분해요</span>`}</div>
+  const unknown = rows.filter((r) => r.left === null).length;
+  box.innerHTML = `<div class="trip-sum"><strong>${n}일 치 · ${rows.length}가지</strong>${short ? `<span class="chip low">${short}가지 모자라요</span>` : unknown ? `<span class="chip">재고 미등록 ${unknown}가지</span>` : `<span class="chip taken">재고로 충분해요</span>`}</div>
     ${rows.map((r) => `<div class="trip-row${trip.packed.has(r.key) ? " packed" : ""}">
       <label><input type="checkbox" data-trip-pack="${esc(r.key)}"${trip.packed.has(r.key) ? " checked" : ""}><span class="opt-name">${esc(r.name)}</span><strong>${fmtNum(r.need)}개</strong></label>
       ${r.short > 0 ? `<div class="trip-short">출발할 때 남는 재고 ${fmtNum(r.left)}개 · ${fmtNum(r.short)}개 부족 ${r.productId ? iherbLinkFor(r.productId) : ""}</div>` : ""}</div>`).join("")}
@@ -2427,6 +2444,7 @@ function renderAll() {
   if (admin) renderAdmin();
   renderMe();
   runFromNotification();
+  renderTrip(); // stock that arrives while the 여행 준비 sheet is open
 }
 
 // Phone back key: each tab change and each open sheet is a history entry, so

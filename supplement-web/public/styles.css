@@ -599,3 +599,4 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
   .item-actions .btn-skip{flex:1}
 }
 .date.zone{font-size:.72rem;opacity:.85;margin-top:1px}
+.chip.meal{margin-top:0}

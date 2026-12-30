@@ -84,7 +84,7 @@ const all = [
     await page.goBack();
     check("back key returns to the tab before", await page.isVisible("[data-panel='me']"));
   }],
-  ["adding", async ({ page, check, text, tab, login, seed }) => {
+  ["adding", async ({ page, check, text, tab, login, seed, shot }) => {
     const me = await login(); await seed();
     await put(`users/${me}/inventory/zinc`, { count: 42 });
     await tab("extras"); await page.click("[data-extras-view='add']");
@@ -95,6 +95,19 @@ const all = [
     await page.click("#itemForm [type=submit]");
     await page.waitForFunction(() => document.querySelectorAll("#extrasList .item").length === 3);
     check("saved to 나의 영양제", (await text("#extrasList")).includes("아연"));
+    const items = async () => ((await get(`users/${me}/items?pageSize=50`)).documents || []).length;
+    await page.click("[data-extras-view='add']"); await page.click("#extraAdd");
+    await page.click("[data-pick-product='zinc']");
+    check("picking a product already taken opens its edit sheet", (await text("#sheetTitle")) === "추가 영양제 수정");
+    await page.click("#sheetBody [data-close-sheet]");
+    await page.click("#extraAdd"); await page.click("[data-pick-product='ginkgo']");
+    await page.evaluate(() => { const f = document.querySelector("#itemForm"); f.requestSubmit(); f.requestSubmit(); });
+    await page.waitForFunction(() => document.querySelectorAll("#extrasList .item").length === 4);
+    await page.waitForTimeout(500);
+    check("a double tap on save adds it once", (await items()) === 4, await items());
+    await page.click("#extrasList .item:has-text('은행잎') [data-edit-item] >> nth=0"); await page.click("[data-delete-item]");
+    await page.waitForFunction(() => document.querySelectorAll("#extrasList .item").length === 3);
+    await shot("mine");
     await page.click("[data-extras-view='add']");
     await page.click("#setOffers summary");
     await page.click("[data-set-choose='s1'][data-opt='2'] .opt-box-head");
@@ -132,10 +145,10 @@ const all = [
     check("and not from a personal one", Number.isNaN(await count(`users/${me}/inventory/omega`)));
   }],
   ["trip", async ({ page, check, text, tab, login, seed, shot, toast }) => {
-    await login(); await seed();
+    const me = await login(); await seed();
     await page.waitForSelector("[data-take='ex-i1']");
     await tab("inventory"); await page.click("#tripOpen");
-    await page.waitForSelector(".trip-row");
+    await page.waitForFunction(() => document.querySelector("#tripList").textContent.includes("충분"));
     // tomorrow + 3 more days: omega 8 (10 in stock, 2 taken today first), magnesium 4
     let s = await text("#tripList");
     check("counts for 4 days", s.includes("4일 치") && /오메가38개/.test(s) && /마그네슘4개/.test(s) && s.includes("충분"), s);
@@ -146,6 +159,9 @@ const all = [
     await page.click("[data-trip-pack='mag']");
     check("packed items are crossed off", !!(await page.$(".trip-row.packed")));
     await shot("trip");
+    await fetch(`${DOCS}/users/${me}/inventory/omega`, { method: "DELETE", headers: H }); await fetch(`${DOCS}/users/${me}/inventory/mag`, { method: "DELETE", headers: H });
+    check("no stock on record is not called enough", (await until(async () => (await text("#tripList")).includes("재고 미등록 2가지"), true)) === true);
+    await seed();
     await page.fill("#tripStart", iso(9));
     check("moving the start past the end keeps a valid trip", (await page.inputValue("#tripEnd")) >= iso(9) && !!(await page.$(".trip-row")));
     await page.fill("#tripEnd", iso(200));

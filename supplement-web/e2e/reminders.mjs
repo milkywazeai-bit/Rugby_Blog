@@ -86,9 +86,9 @@ check("a low-stock notice mentions the live code", /NEW30, 제품별 최대 30%/
 feed = "<rss></rss>";
 await promo("2026-01-11T03:07:00Z");
 check("an empty feed doesn't wipe what we have", (await db.doc("config/promo").get()).data().codes.length === 2);
-lists = { table: "JAN25 모든 상품 최대 25% 할인 ~26/01/20 (01:59) ONLY40 모든 상품 40% 할인 ~26/01/20 (23:59)", others: ["2026년 1월 16일 JAN25 추가"] };
+lists = { table: "JAN25 모든 상품 최대 25% 할인 ~26/01/20 (01:59) ONLY40 모든 상품 40% 할인 ~26/01/20 (23:59)", log: "2026년 1월 16일 JAN25 추가" };
 o = await promo("2026-01-15T23:07:00Z");
-check("a code the blog missed comes from the tables, if a second site has it", o.length === 1 && o[0].to === "wants" && /JAN25 · 1월 20일 01:59까지/.test(o[0].body), J(o));
+check("a code the blog missed comes from the tables, if the other site logged it", o.length === 1 && o[0].to === "wants" && /JAN25 · 1월 20일 01:59까지/.test(o[0].body), J(o));
 check("and is announced once", (await promo("2026-01-16T04:07:00Z")).length === 0 && (await db.doc("config/promo").get()).data().codes.filter((c) => c.code === "JAN25").length === 1);
 feed = item(3, "아이허브 25% 할인(1월 20일까지)", "JAN25", "Sat, 17 Jan 2026 10:00:00 +0900");
 check("nor again when the blog posts the same code", (await promo("2026-01-17T02:07:00Z")).length === 0 && (await db.doc("config/promo").get()).data().codes.filter((c) => c.code === "JAN25").map((c) => c.link + c.till).join() === "https://blog.naver.com/b/301:59");

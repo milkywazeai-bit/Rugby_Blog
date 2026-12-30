@@ -52,35 +52,30 @@ export function parsePromoFeed(xml) {
   }).filter(Boolean);
 }
 
-// Other sites keep a running table of codes ("NYPRE30 모든 상품 최대 30% 할인 ~26/12/31 (01:59)"). A row
-// counts only if it is for everything and another site names the same code, which drops
-// codes made for one site and referral codes. `others` may also say when it was added.
+// Another site keeps a table of codes ("NYPRE30 모든 상품 최대 30% 할인 ~26/12/31 (01:59)"), and a second one a
+// dated log ("2026년 12월 23일 NYPRE30 추가"). A row counts only if it is for everything and the log has it,
+// which drops codes made for one site, referral codes and standing first-order ones (MYAPP15).
 const NOT_FOR_ALL = /신규|첫|앱|카드|브랜드|회원/;
-export function parsePromoLists({ table, others = [] }, day, src) {
+export function parsePromoLists({ table, log }, day, src) {
   const text = (h) => clean(String(h || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " "));
-  const rest = others.map(text), out = [];
+  const added = text(log), out = [];
   const row = /(?<![A-Za-z0-9])([A-Z0-9]{4,20})\s+([^~%]{0,40}?)(\d{1,2})\s*%\s*할인\s*~\s*(\d{2})\/(\d{1,2})\/(\d{1,2})(?:\s*\((\d{1,2}):(\d{2})\))?/g;
   for (const [, code, what, pct, y, m, d, hh, mm] of text(table).matchAll(row)) {
-    if (!/[A-Z]/.test(code) || NOT_CODES.has(code) || out.some((c) => c.code === code)) continue;
+    if (!/[A-Z]/.test(code) || /APP|NEW|FIRST/.test(code) || NOT_CODES.has(code) || out.some((c) => c.code === code)) continue;
     if (!/모든\s*상품|전\s*품목|전\s*제품/.test(what) || NOT_FOR_ALL.test(what)) continue;
-    const word = new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`);
-    if (!rest.some((t) => word.test(t))) continue;
-    const ends = Date.UTC(2000 + +y, +m - 1, +d) / 864e5;
-    let posted = day;
-    for (const t of rest) {
-      const a = new RegExp(`(\\d{4})년 (\\d{1,2})월 (\\d{1,2})일(?:(?!\\d{4}년).){0,60}?(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`).exec(t);
-      const added = a ? Date.UTC(+a[1], +a[2] - 1, +a[3]) / 864e5 : NaN;
-      if (added <= day && added <= ends && ends - added <= 60) { posted = added; break; }
-    }
-    out.push({ code, percent: +pct, ends, till: hh ? `${hh.padStart(2, "0")}:${mm}` : "", posted: Math.min(posted, ends), all: true,
+    const a = new RegExp(`(\\d{4})년 (\\d{1,2})월 (\\d{1,2})일(?:(?!\\d{4}년).){0,60}?(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`).exec(added);
+    const ends = Date.UTC(2000 + +y, +m - 1, +d) / 864e5, posted = a ? Date.UTC(+a[1], +a[2] - 1, +a[3]) / 864e5 : NaN;
+    if (!(posted <= day && posted <= ends && ends - posted <= 60)) continue;
+    out.push({ code, percent: +pct, ends, till: hh ? `${hh.padStart(2, "0")}:${mm}` : "", posted, all: true,
       minWon: +((/(\d{1,2})\s*만\s*원?\s*이상/.exec(what) || [])[1] || 0) * 10000, appOnly: false, closed: false, title: "", link: "", src });
   }
   return out;
 }
 // The blog's own post wins; a listed code fills in the closing time, or stands in when there is no post.
-export function addListed(codes, listed) {
+// A listed code that is no longer in the table before its end was taken back, so it goes too.
+export function addListed(codes, listed, day) {
   const same = (a, b) => a.code === b.code && Math.abs((a.ends ?? a.posted) - (b.ends ?? b.posted)) <= 45;
-  const out = codes.filter((c) => !c.src || !codes.some((b) => !b.src && same(b, c))).map((c) => ({ ...c }));
+  const out = codes.filter((c) => !c.src || (!codes.some((b) => !b.src && same(b, c)) && (c.ends < day || listed.some((l) => same(l, c))))).map((c) => ({ ...c }));
   for (const l of listed) {
     const c = out.find((x) => same(x, l));
     if (!c) out.push({ ...l });

@@ -7,8 +7,8 @@ import { dailyUseAll } from "../../src/schedule.js";
 import { stockFor } from "./run-reminders.js";
 
 export const PROMO_FEED = "https://rss.blog.naver.com/skckckskckck.xml";
-// Their robots.txt allowed it on 2026-12-30. A code from the table needs one of the others to have it too.
-export const PROMO_LISTS = { table: "https://benefitshub.co.kr/iherb-promo-code/", others: ["https://healduck.com/join-discount/", "https://halinssok.co.kr/iherb"] };
+// Their robots.txt allowed it on 2026-12-30. A code from the table counts only if the log has it too.
+export const PROMO_LISTS = { table: "https://benefitshub.co.kr/iherb-promo-code/", log: "https://healduck.com/join-discount/" };
 const LIST_HOURS = [8, 13, 19]; // Korean time
 const SOON_DAYS = 30; // worth buying during a sale
 
@@ -29,7 +29,7 @@ export async function runPromo({ db, now, fetchFeed, fetchLists, send, log, stam
   listed ||= [];
   if (!found.length) log.warn("promo feed had no codes");
   if (!found.length && !listed.length) return 0;
-  const codes = addListed(mergePromos(before, found, day), listed);
+  const codes = addListed(mergePromos(before, found, day), listed, day);
   const promo = currentPromo(codes, day);
   const key = promo ? promo.code : "";
   // Only a post from the last few days is news; the first run just fills the list.

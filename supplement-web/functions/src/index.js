@@ -45,8 +45,8 @@ export const promoWatch = onSchedule(
       db, now: new Date(), log: logger, stamp: () => FieldValue.serverTimestamp(),
       fetchFeed: () => page(PROMO_FEED),
       fetchLists: async () => {
-        const [table, ...others] = await Promise.all([page(PROMO_LISTS.table), ...PROMO_LISTS.others.map((u) => page(u).catch((e) => { logger.warn("promo list failed", { message: e.message }); return ""; }))]);
-        return { table, others };
+        const [table, log] = await Promise.all([page(PROMO_LISTS.table), page(PROMO_LISTS.log)]);
+        return { table, log };
       },
       send: (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 6 * 3600, urgency: "normal" })
     });

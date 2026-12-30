@@ -56,25 +56,27 @@ test("the code goes on iHerb links only", () => {
   assert.equal(withPromo("https://kr.iherb.com/pr/x/1", null), "https://kr.iherb.com/pr/x/1");
 });
 
-const table = "<table><tr><td>BFCMAPAC30</td><td>모든 상품 최대 30% 할인</td><td>~26/12/03 (03:00)</td></tr></table> 26HOLIDAY 모든 상품 23% 할인 ~26/12/14 (23:59) DECSUP20 영양제 전 품목 20% 할인 ~26/12/22 (23:59) DEC26HB 아이허브 브랜드 25% 할인 ~26/12/24 (03:00) NYPRE30 모든 상품 최대 30% 할인 ~26/12/31 (01:59) SAVEBH20 모든 상품 15% 할인 ~26/12/31 (17:00) KRNEW20 신규 회원 모든 상품 20% 할인 ~26/12/31 (23:59)";
+const table = "<table><tr><td>BFCMAPAC30</td><td>모든 상품 최대 30% 할인</td><td>~26/12/03 (03:00)</td></tr></table> 26HOLIDAY 모든 상품 23% 할인 ~26/12/14 (23:59) DECSUP20 영양제 전 품목 20% 할인 ~26/12/22 (23:59) DEC26HB 아이허브 브랜드 25% 할인 ~26/12/24 (03:00) NYPRE30 모든 상품 최대 30% 할인 ~26/12/31 (01:59) SAVEBH20 모든 상품 15% 할인 ~26/12/31 (17:00) MYAPP15 모든 상품 15% 할인 ~27/01/01 (16:59) KRNEW20 신규 회원 모든 상품 20% 할인 ~26/12/31 (23:59)";
 const logText = "업데이트 내역 2026년 12월 23일 NYPRE30 추가 2026년 12월 17일 DEC26HB 추가 2026년 12월 15일 23% 할인 종료 및 영양제 전품목 DECSUP20 추가 2026년 12월 7일 26HOLIDAY 추가 2026년 12월 3일 DEC26NC 및 프로모션 3개 추가 2026년 11월 26일 BFCMAPAC30 추가 KRNEW20";
-test("code tables: only codes for everything that a second site also has, with start day and closing time", () => {
-  const got = parsePromoLists({ table, others: ["", logText] }, D(2026, 12, 30), "https://benefitshub.co.kr/x");
+test("code tables: only codes for everything that the other site logged, with start day and closing time", () => {
+  const got = parsePromoLists({ table, log: logText + " MYAPP15" }, D(2026, 12, 30), "https://benefitshub.co.kr/x");
   assert.deepEqual(got.map((x) => [x.code, x.percent, x.posted, x.ends, x.till]), [
     ["BFCMAPAC30", 30, D(2026, 11, 26), D(2026, 12, 3), "03:00"], ["26HOLIDAY", 23, D(2026, 12, 7), D(2026, 12, 14), "23:59"],
     ["DECSUP20", 20, D(2026, 12, 15), D(2026, 12, 22), "23:59"], ["NYPRE30", 30, D(2026, 12, 23), D(2026, 12, 31), "01:59"]]);
-  assert.deepEqual(parsePromoLists({ table, others: ["", ""] }, D(2026, 12, 30), "x"), []); // nobody else to confirm
+  assert.deepEqual(parsePromoLists({ table, log: "" }, D(2026, 12, 30), "x"), []); // nobody else to confirm
 });
 
 test("a listed code fills gaps, and only adds the closing time where the blog has the post", () => {
-  const [l] = parsePromoLists({ table, others: [logText] }, 0 + D(2026, 12, 30), "s").filter((x) => x.code === "NYPRE30");
+  const [l] = parsePromoLists({ table, log: logText }, 0 + D(2026, 12, 30), "s").filter((x) => x.code === "NYPRE30");
   const blog = c("NYPRE30", 30, D(2026, 12, 24), D(2026, 12, 31), { link: "https://blog.naver.com/x/9" });
-  const both = addListed([blog], [l]);
+  const both = addListed([blog], [l], 0);
   assert.deepEqual(both.map((x) => [x.link, x.till, x.posted]), [[blog.link, "01:59", blog.posted]]);
-  assert.equal(addListed([], [l]).length, 1);
-  assert.equal(addListed([l], [l]).length, 1);                              // read again: still one
-  assert.deepEqual(addListed([l, blog], [l]).map((x) => x.link), [blog.link]); // the post came later
-  assert.equal(addListed([c("NYPRE30", 30, D(2025, 12, 24), D(2025, 12, 31))], [l]).length, 2); // same code a year ago is another sale
+  assert.equal(addListed([], [l], 0).length, 1);
+  assert.equal(addListed([l], [l], 0).length, 1);                              // read again: still one
+  assert.deepEqual(addListed([l, blog], [l], 0).map((x) => x.link), [blog.link]); // the post came later
+  assert.equal(addListed([c("NYPRE30", 30, D(2025, 12, 24), D(2025, 12, 31))], [l], 0).length, 2); // same code a year ago is another sale
+  const gone = { ...l, code: "MYAPP15", ends: D(2027, 1, 1) };
+  assert.deepEqual([D(2026, 12, 30), D(2027, 1, 2)].map((d) => addListed([gone], [l], d).length), [1, 2]); // taken back while live; kept as history once over
   assert.equal(currentPromo(both, D(2026, 12, 30)).code, "NYPRE30");
   assert.equal(currentPromo(both, D(2026, 12, 31)), null);                  // ended at 01:59
   assert.equal(endNote(both[0], D(2026, 12, 30)), "오늘 밤에 끝날 수 있어요");

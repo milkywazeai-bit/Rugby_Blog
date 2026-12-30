@@ -2383,7 +2383,7 @@ function renderPromo() {
     <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">${last}</span>` : ""}</div>
     ${soon.length ? `<details id="promoSoon"${promoOpen ? " open" : ""}><summary>곧 살 제품 <b>${soon.length}개</b> 실제 할인 확인하기<span class="fold-icon" aria-hidden="true"></span></summary>
       ${soon.map((r) => `<div class="promo-row"><span class="opt-name">${esc(productById(r.pid).name)}</span><span class="promo-days">약 ${r.days}일 치</span>${iherbLinkFor(r.pid)}</div>`).join("")}</details>` : ""}
-    <p class="fine">제품마다 할인율이 다르고 적용 안 되는 제품도 많아요. ${p.appOnly ? "아이허브 앱에서 코드를 넣고" : "앱 안의 아이허브 링크로 열면 코드가 같이 넘어가니,"} 장바구니에서 실제 가격을 확인하세요.${source}</p></div>`;
+    <p class="fine">제품마다 할인율이 다르고 적용 안 되는 제품도 많아요. ${p.appOnly ? "아이허브 앱의 장바구니에" : "장바구니에서 코드가 들어갔는지 보고, 없으면"} 위 코드를 복사해서 넣으세요.${source}</p></div>`;
   const d = $("#promoSoon");
   if (d) d.addEventListener("toggle", () => { promoOpen = d.open; });
 }

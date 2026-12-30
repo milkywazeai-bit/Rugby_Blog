@@ -6,6 +6,27 @@
   <title>Cho's Vitaday</title>
   <meta name="description" content="영양제 복용 일정, 재고, 유산균 로테이션을 관리하는 앱">
   <script>
+    // Always the 100% size on phones, whatever the browser's own zoom is set to. That zoom changes how many
+    // pixels wide the page is but not the reported window width, so the two together give the zoom away.
+    // If the widths can't be trusted (split screen, pinched, desktop) nothing is changed.
+    // "narrow" replaces a width media query, which can't see this correction.
+    (function () {
+      var root = document.documentElement;
+      function fit() {
+        var inner = window.innerWidth, outer = window.outerWidth, vv = window.visualViewport;
+        if (vv && Math.abs(vv.scale - 1) > 0.01) return;
+        var z = /Android|iPhone/i.test(navigator.userAgent) && outer > 0 && Math.abs(outer - screen.width) <= 2 ? inner / outer : 1;
+        if (!(z >= 0.4 && z <= 2.5) || Math.abs(z - 1) < 0.03) z = 1;
+        root.style.zoom = z === 1 ? "" : z;
+        root.style.setProperty("--z", z);
+        root.classList.toggle("narrow", inner / z <= 350);
+      }
+      fit();
+      ["resize", "load", "pageshow"].forEach(function (e) { window.addEventListener(e, fit); });
+      document.addEventListener("DOMContentLoaded", fit);
+    })();
+  </script>
+  <script>
     // Opened inside KakaoTalk / LINE: hand the page to the phone's own browser (Safari, Chrome),
     // where Google sign-in and "add to home screen" work. If the app refuses (some iPhone
     // versions do), show a button and the menu path instead.

@@ -217,6 +217,21 @@ const all = [
     await shot("notify");
   }, { timezoneId: "Europe/Paris" }],
   // 318px is a normal phone with the browser zoomed to 120%.
+  // A 384px phone whose browser is zoomed: the page gets 384/zoom px, the window still says 384.
+  ...[["80", 480], ["120", 320], ["100", 384]].map(([label, width]) => ["zoom" + label, async ({ page, check, tab, login, seed, shot }) => {
+    await page.addInitScript(() => { for (const [o, k] of [[window, "outerWidth"], [screen, "width"]]) Object.defineProperty(o, k, { get: () => 384, configurable: true }); });
+    await page.setViewportSize({ width, height: Math.round(width * 2.1) });
+    await login(); await seed();
+    const m = await page.evaluate(() => ({ logo: document.querySelector(".brand-logo").getBoundingClientRect().width / innerWidth, narrow: document.documentElement.classList.contains("narrow") }));
+    check(`browser at ${label}%: the logo takes the same share of the screen as at 100%`, Math.abs(m.logo - 58 / 384) < 0.002 && !m.narrow, JSON.stringify(m));
+    const spill = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility() && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.id || e.className).slice(0, 5));
+    for (const t of ["today", "rotation", "extras", "inventory", "me"]) { await tab(t); const x = await spill(); check(`browser at ${label}%: nothing spills over: ${t}`, x.length === 0, x.join()); }
+    await tab("inventory"); await shot("zoom" + label);
+    await page.click("#tripOpen"); await page.waitForSelector(".sheet");
+    await page.evaluate(() => Promise.all(document.querySelector(".sheet").getAnimations().map((a) => a.finished))); // it slides in
+    const s = await page.evaluate(() => { const r = document.querySelector(".sheet").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
+    check(`browser at ${label}%: a sheet fits the screen`, s.top >= 0 && s.bottom <= s.h + 1, JSON.stringify(s));
+  }, { userAgent: "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" }]),
   ["narrow", async ({ page, check, tab, login, seed, shot }) => {
     const me = await login(); await seed();
     await put(`users/${me}/items/i3`, { name: "Advanced B Complex 고함량 비타민 복합체", productId: "long", perDose: 1, meals: ["morning"], days: EVERY, createdDay: 1 });
@@ -225,6 +240,7 @@ const all = [
     await page.waitForFunction(() => document.querySelector("#todayList").textContent.includes("재고 321"));
     for (const width of [318, 360, 383]) {
       await page.setViewportSize({ width, height: 760 });
+      await page.waitForFunction((n) => document.documentElement.classList.contains("narrow") === n, width <= 350); // set by the resize event
       const m = await page.evaluate(() => {
         const name = document.querySelector(".brand-name span:last-child"), item = document.querySelector("[data-take='ex-i3']").closest(".item");
         return { oneLine: name.getClientRects().length === 1 && name.offsetHeight < parseFloat(getComputedStyle(name).fontSize) * 1.6,

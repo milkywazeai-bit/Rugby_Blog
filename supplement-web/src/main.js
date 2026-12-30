@@ -255,6 +255,21 @@ function takePending(sectionKey) {
 const AUTO_MAX_DAYS = 30;
 function settingsRef() { return doc(db, "users", state.user.uid, "meta", "settings"); }
 
+// Background reminders are timed on the server in the time zone saved here. Keep it in step
+// with the phone, so a trip abroad moves 아침·점심·저녁 to local time as soon as the app is opened.
+function deviceTimeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
+}
+let tzSyncing = "";
+function syncTimeZone() {
+  if (!state.user || !state.settings) return;
+  const tz = deviceTimeZone();
+  if (!tz || tz === state.settings.tz || tz === tzSyncing) return;
+  tzSyncing = tz;
+  setDoc(settingsRef(), { tz, updatedAt: serverTimestamp() }, { merge: true })
+    .catch((e) => { tzSyncing = ""; console.warn(e); });
+}
+
 function renderAutoToggle() {
   const on = !!(state.settings && state.settings.autoMode);
   const b = $("#autoToggle");
@@ -2650,7 +2665,7 @@ async function enablePush() {
     endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth },
     ua: navigator.userAgent.slice(0, 160), createdAt: serverTimestamp()
   });
-  await setDoc(settingsRef(), { tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Seoul", updatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(settingsRef(), { tz: deviceTimeZone() || "Asia/Seoul", updatedAt: serverTimestamp() }, { merge: true });
   localStorage.setItem("push", id);
   return true;
 }
@@ -2724,6 +2739,7 @@ function subscribe(uid) {
   const today = epochDay();
   unsubs.push(onSnapshot(doc(db, "users", uid, "meta", "settings"), (s) => {
     state.settings = s.exists() ? s.data() : {};
+    syncTimeZone();
     renderAutoToggle();
     renderAll();
     runAutoFill();
@@ -3021,7 +3037,7 @@ function boot() {
   });
   setInterval(checkReminders, 20000);
   setInterval(() => { if (state.user) { renderHeader(); renderToday(); runAutoFill(); } }, 60000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.user) { renderHeader(); renderToday(); runAutoFill(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.user) { syncTimeZone(); renderHeader(); renderToday(); runAutoFill(); } });
   if ("serviceWorker" in navigator && !useEmulator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

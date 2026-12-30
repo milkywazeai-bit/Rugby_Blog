@@ -11,6 +11,9 @@ test("localParts uses the person's time zone", () => {
   assert.deepEqual(localParts(d, "Asia/Seoul"), { day: DAY, minutes: 12 * 60 + 30 });
   // 2026-11-27 23:10 UTC is already the 28th in Seoul
   assert.deepEqual(localParts(new Date(Date.UTC(2026, 10, 27, 23, 10)), "Asia/Seoul"), { day: DAY + 1, minutes: 8 * 60 + 10 });
+  // abroad: the same instant is 04:30 in Paris (UTC+1) and the 26th 22:30 in New York (UTC-5)
+  assert.deepEqual(localParts(d, "Europe/Paris"), { day: DAY, minutes: 4 * 60 + 30 });
+  assert.deepEqual(localParts(d, "America/New_York"), { day: DAY - 1, minutes: 22 * 60 + 30 });
   // a bad zone falls back to Seoul instead of throwing
   assert.equal(localParts(d, "Not/AZone").minutes, 12 * 60 + 30);
 });

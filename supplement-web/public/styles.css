@@ -616,3 +616,9 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .promo-card .fine{font-size:.74rem;color:var(--ink-muted);margin:10px 0 0;line-height:1.5}
 .promo-none{margin:0 0 10px}
 .check-row+.check-row{margin-top:10px}
+.promo-slim{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius-card);padding:10px 12px;margin-bottom:14px}
+.promo-go{flex:1;min-width:0;border:none;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.promo-go strong{display:block;font-size:.9rem;letter-spacing:-.02em}
+.promo-go span{display:block;font-size:.76rem;color:var(--ink-muted);line-height:1.45}
+.promo-go .promo-need{color:var(--accent);font-weight:600}
+.promo-slim .promo-code{padding:6px 10px;font-size:.86rem}

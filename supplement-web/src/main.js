@@ -2365,21 +2365,30 @@ async function saveNotifyOption(data, msg) {
 // ---------- 할인 코드 (재고 탭) ----------
 const PROMO_SOON = 30; // days of stock left that make a product worth buying in a sale
 let promoOpen = false;
+const promoSoonRows = () => inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < PROMO_SOON && productById(r.pid));
+// 오늘 탭: one slim line, only while there is a code. Tapping it opens the full card in 재고.
+function renderPromoToday(p, day) {
+  const soon = p ? promoSoonRows().length : 0;
+  $("#promoToday").innerHTML = p ? `<div class="promo-slim"><button type="button" class="promo-go" id="promoGo"><strong>아이허브 할인 코드</strong>
+      <span>제품마다 최대 ${p.percent}% · ${esc(endNote(p, day) || endText(p))}</span>${soon ? `<span class="promo-need">곧 살 제품 ${soon}개 보기 ›</span>` : ""}</button>
+    <button type="button" class="promo-code" data-promo-copy aria-label="${esc(p.code)} 코드 복사">${esc(p.code)}<small>복사</small></button></div>` : "";
+}
 function renderPromo() {
   const box = $("#promoCard");
   const day = epochDay();
   const p = promoNow();
+  renderPromoToday(p, day);
   if (!p) {
     box.innerHTML = state.promos.length ? `<p class="hint promo-none">🏷️ 지금 확인된 아이허브 할인 코드가 없어요. 새 코드가 뜨면 여기에 나와요.</p>` : "";
     return;
   }
   const grade = promoGrade(state.promos, p, day);
   const last = endNote(p, day);
-  const soon = inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < PROMO_SOON && productById(r.pid));
+  const soon = promoSoonRows();
   const facts = [endText(p), p.minWon ? `${p.minWon / 10000}만원 이상` : "", p.appOnly ? "아이허브 앱에서만" : ""].filter(Boolean).join(" · ");
   const source = /^https:\/\/blog\.naver\.com\//.test(p.link || "") ? ` <a class="iherb-link" href="${esc(p.link)}" target="_blank" rel="noopener">출처</a>` : "";
   box.innerHTML = `<div class="promo-card"><div class="promo-top"><div><strong>아이허브 할인 코드</strong><span class="promo-max">제품마다 다름 · 최대 ${p.percent}%</span><span class="promo-facts">${esc(facts)}</span></div>
-      <button type="button" class="promo-code" id="promoCopy" aria-label="코드 복사">${esc(p.code)}<small>복사</small></button></div>
+      <button type="button" class="promo-code" data-promo-copy aria-label="${esc(p.code)} 코드 복사">${esc(p.code)}<small>복사</small></button></div>
     <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">${last}</span>` : ""}</div>
     ${soon.length ? `<details id="promoSoon"${promoOpen ? " open" : ""}><summary>곧 살 제품 <b>${soon.length}개</b> 실제 할인 확인하기<span class="fold-icon" aria-hidden="true"></span></summary>
       ${soon.map((r) => `<div class="promo-row"><span class="opt-name">${esc(productById(r.pid).name)}</span><span class="promo-days">약 ${r.days}일 치</span>${iherbLinkFor(r.pid)}</div>`).join("")}</details>` : ""}
@@ -3045,8 +3054,9 @@ function wire() {
   $("#extraAdd").addEventListener("click", openProductPicker);
   $("#invRestock").addEventListener("click", () => openRestockSheet());
   $("#tripOpen").addEventListener("click", openTrip);
-  $("#promoCard").addEventListener("click", (e) => {
-    const p = e.target.closest("#promoCopy") && promoNow();
+  for (const id of ["#promoCard", "#promoToday"]) $(id).addEventListener("click", (e) => {
+    if (e.target.closest("#promoGo")) { promoOpen = true; switchTab("inventory"); renderPromo(); return; }
+    const p = e.target.closest("[data-promo-copy]") && promoNow();
     if (p) copyText(p.code, `${p.code} 코드를 복사했어요.`);
   });
   $("#notifyOpts").addEventListener("click", (e) => {

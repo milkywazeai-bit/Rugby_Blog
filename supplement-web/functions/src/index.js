@@ -11,7 +11,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import webpush from "web-push";
 import { runReminders } from "./run-reminders.js";
-import { runPromo, PROMO_FEED } from "./run-promo.js";
+import { runPromo, PROMO_FEED, PROMO_LISTS } from "./run-promo.js";
 import { signupStats } from "../../src/admin-stats.js";
 
 initializeApp();
@@ -31,17 +31,22 @@ export const mealReminders = onSchedule(
   }
 );
 
-// New iHerb Korea promo codes, looked up once an hour in the daytime from a blog's RSS feed.
+// New iHerb Korea promo codes, looked up in the daytime from a blog's RSS feed and the code tables of other sites.
 export const promoWatch = onSchedule(
   { schedule: "7 8-22 * * *", timeZone: "Asia/Seoul", region: "asia-northeast3", secrets: [VAPID_PRIVATE_KEY], memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
   async () => {
     webpush.setVapidDetails("https://vitaday.web.app", VAPID_PUBLIC_KEY.value(), VAPID_PRIVATE_KEY.value());
+    const page = async (url) => {
+      const r = await fetch(url, { headers: { "User-Agent": "PromoCodeReader/1.0" }, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`);
+      return r.text();
+    };
     const sent = await runPromo({
       db, now: new Date(), log: logger, stamp: () => FieldValue.serverTimestamp(),
-      fetchFeed: async () => {
-        const r = await fetch(PROMO_FEED, { headers: { "User-Agent": "VitadayPromo/1.0 (+https://vitaday.web.app)" }, signal: AbortSignal.timeout(20000) });
-        if (!r.ok) throw new Error("promo feed " + r.status);
-        return r.text();
+      fetchFeed: () => page(PROMO_FEED),
+      fetchLists: async () => {
+        const [table, ...others] = await Promise.all([page(PROMO_LISTS.table), ...PROMO_LISTS.others.map((u) => page(u).catch((e) => { logger.warn("promo list failed", { message: e.message }); return ""; }))]);
+        return { table, others };
       },
       send: (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 6 * 3600, urgency: "normal" })
     });

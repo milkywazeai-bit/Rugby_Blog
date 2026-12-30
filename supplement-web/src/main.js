@@ -2386,7 +2386,8 @@ function renderPromo() {
   const last = endNote(p, day);
   const soon = promoSoonRows();
   const facts = [endText(p), p.minWon ? `${p.minWon / 10000}만원 이상` : "", p.appOnly ? "아이허브 앱에서만" : ""].filter(Boolean).join(" · ");
-  const source = /^https:\/\/blog\.naver\.com\//.test(p.link || "") ? ` <a class="iherb-link" href="${esc(p.link)}" target="_blank" rel="noopener">출처</a>` : "";
+  const from = p.link || p.src || "";
+  const source = /^https:\/\/(blog\.naver\.com|benefitshub\.co\.kr)\//.test(from) ? ` <a class="iherb-link" href="${esc(from)}" target="_blank" rel="noopener">출처</a>` : "";
   box.innerHTML = `<div class="promo-card"><div class="promo-top"><div><strong>아이허브 할인 코드</strong><span class="promo-max">제품마다 다름 · 최대 ${p.percent}%</span><span class="promo-facts">${esc(facts)}</span></div>
       <button type="button" class="promo-code" data-promo-copy aria-label="${esc(p.code)} 코드 복사">${esc(p.code)}<small>복사</small></button></div>
     <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">${last}</span>` : ""}</div>

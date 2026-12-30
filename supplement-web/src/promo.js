@@ -52,6 +52,43 @@ export function parsePromoFeed(xml) {
   }).filter(Boolean);
 }
 
+// Other sites keep a running table of codes ("NYPRE30 모든 상품 최대 30% 할인 ~26/12/31 (01:59)"). A row
+// counts only if it is for everything and another site names the same code, which drops
+// codes made for one site and referral codes. `others` may also say when it was added.
+const NOT_FOR_ALL = /신규|첫|앱|카드|브랜드|회원/;
+export function parsePromoLists({ table, others = [] }, day, src) {
+  const text = (h) => clean(String(h || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " "));
+  const rest = others.map(text), out = [];
+  const row = /(?<![A-Za-z0-9])([A-Z0-9]{4,20})\s+([^~%]{0,40}?)(\d{1,2})\s*%\s*할인\s*~\s*(\d{2})\/(\d{1,2})\/(\d{1,2})(?:\s*\((\d{1,2}):(\d{2})\))?/g;
+  for (const [, code, what, pct, y, m, d, hh, mm] of text(table).matchAll(row)) {
+    if (!/[A-Z]/.test(code) || NOT_CODES.has(code) || out.some((c) => c.code === code)) continue;
+    if (!/모든\s*상품|전\s*품목|전\s*제품/.test(what) || NOT_FOR_ALL.test(what)) continue;
+    const word = new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`);
+    if (!rest.some((t) => word.test(t))) continue;
+    const ends = Date.UTC(2000 + +y, +m - 1, +d) / 864e5;
+    let posted = day;
+    for (const t of rest) {
+      const a = new RegExp(`(\\d{4})년 (\\d{1,2})월 (\\d{1,2})일(?:(?!\\d{4}년).){0,60}?(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`).exec(t);
+      const added = a ? Date.UTC(+a[1], +a[2] - 1, +a[3]) / 864e5 : NaN;
+      if (added <= day && added <= ends && ends - added <= 60) { posted = added; break; }
+    }
+    out.push({ code, percent: +pct, ends, till: hh ? `${hh.padStart(2, "0")}:${mm}` : "", posted: Math.min(posted, ends), all: true,
+      minWon: +((/(\d{1,2})\s*만\s*원?\s*이상/.exec(what) || [])[1] || 0) * 10000, appOnly: false, closed: false, title: "", link: "", src });
+  }
+  return out;
+}
+// The blog's own post wins; a listed code fills in the closing time, or stands in when there is no post.
+export function addListed(codes, listed) {
+  const same = (a, b) => a.code === b.code && Math.abs((a.ends ?? a.posted) - (b.ends ?? b.posted)) <= 45;
+  const out = codes.filter((c) => !c.src || !codes.some((b) => !b.src && same(b, c))).map((c) => ({ ...c }));
+  for (const l of listed) {
+    const c = out.find((x) => same(x, l));
+    if (!c) out.push({ ...l });
+    else if (c.src || typeof c.ends !== "number" || c.ends === l.ends) { c.ends = l.ends; c.till = l.till; }
+  }
+  return out.sort((a, b) => b.posted - a.posted);
+}
+
 // Keeps a year of codes: what the feed has now plus what was seen before (one entry per post).
 export function mergePromos(before, found, day) {
   const by = new Map();
@@ -60,6 +97,7 @@ export function mergePromos(before, found, day) {
 }
 // Without a stated end ("단 하루", "기한 미정") a code is only trusted for two days.
 export function isActive(c, day) {
+  if (c.ends === day && c.till && c.till < "06:00") return false; // ended in the small hours
   return !c.closed && day >= c.posted - 1 && day <= (typeof c.ends === "number" ? c.ends : c.posted + 1);
 }
 // The one worth using now: works on everything, outside the app if possible, biggest discount.
@@ -79,13 +117,13 @@ export const GRADE_TEXT = { best: "최대 할인율이 최근 1년 중 가장 �
 export function endText(c) {
   if (typeof c.ends !== "number") return "마감일 미정";
   const d = new Date(c.ends * 864e5);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일까지`;
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일${c.till && c.till !== "23:59" ? " " + c.till : ""}까지`;
 }
 // "31일까지" in the posts often means the small hours of the 31st (NYPRE30: iHerb's cart said "몇 시간 뒤 종료" on the 30th).
 export function endNote(c, day) {
   if (typeof c.ends !== "number") return "";
-  if (c.ends <= day) return "마감일 · 이미 끝났을 수 있어요";
-  return c.ends - day === 1 ? "오늘 밤에 끝날 수 있어요" : "";
+  if (c.ends <= day) return c.till ? `오늘 ${c.till}까지` : "마감일 · 이미 끝났을 수 있어요";
+  return c.ends - day === 1 && !(c.till >= "06:00") ? "오늘 밤에 끝날 수 있어요" : "";
 }
 // iHerb applies ?pcode= to the cart by itself, going by the blog posts; not confirmed from a product link, so the card says to check. Short links and codes that only work in the app stay as they are.
 export function withPromo(url, promo) {

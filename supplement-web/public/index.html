@@ -159,6 +159,7 @@
           <p class="hint" id="invHint">오늘 탭에서 완료를 누르면 그만큼 줄어들어요. 새로 산 통은 "새 통 추가"로 더하세요.</p>
           <button id="invRestock" class="btn-small primary" type="button">새 통 추가</button>
         </div>
+        <button id="tripOpen" class="btn-secondary wide trip-btn" type="button">🧳 여행 준비 — 며칠 치 챙길지 계산하기</button>
         <div id="invList"></div>
         <button type="button" class="btn-danger-text" id="resetInventory" data-reset-open="inventory" hidden>재고 초기화</button>
       </section>
@@ -209,6 +210,7 @@
           <div class="me-body">
             <p class="hint">영양제를 먹는 아침·점심·저녁 시간이에요. 오늘 탭 순서와 알림이 이 시간을 따라가요.</p>
             <div id="mealTimes" class="meal-times"></div>
+            <p class="hint tz-line" id="tzLine"></p>
           </div>
         </details>
         <details class="me-card me-fold" data-me-fold="notify">
@@ -216,6 +218,11 @@
           <div class="me-body">
             <div class="me-row"><div class="hint" id="notifyState"></div>
               <button id="notifyBtn" class="btn-small" type="button">알림 켜기</button></div>
+            <div id="notifyOpts" class="notify-opts" hidden>
+              <div class="field"><span class="label-like">안 먹었으면 한 번 더 알림</span>
+                <div class="seg" role="group" aria-label="한 번 더 알림"><button type="button" data-again="0">안 함</button><button type="button" data-again="30">30분 뒤</button><button type="button" data-again="60">1시간 뒤</button></div></div>
+              <label class="check-row"><input type="checkbox" id="lowAlert"> <span>재고가 10일 치 밑으로 떨어지면 알려주기</span></label>
+            </div>
           </div>
         </details>
         <details class="me-card me-fold" data-me-fold="help">

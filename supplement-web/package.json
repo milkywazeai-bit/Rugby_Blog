@@ -6,7 +6,8 @@
     "build": "node build.mjs",
     "test": "node --test test/*.test.js",
     "test:rules": "firebase emulators:exec --only auth,firestore --project demo-supplement \"node --test test/rules.emulator.js\"",
-    "emulators": "firebase emulators:start --only auth,firestore,hosting --project demo-supplement"
+    "emulators": "firebase emulators:start --only auth,firestore,hosting --project demo-supplement",
+    "e2e": "npm run build && firebase emulators:exec --only auth,firestore,hosting --project demo-supplement \"node e2e/reminders.mjs && node e2e/app.mjs\""
   },
   "dependencies": {
     "firebase": "^13.4.0"

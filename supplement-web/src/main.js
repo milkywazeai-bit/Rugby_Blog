@@ -9,6 +9,9 @@ import { parseIherbLinks, findUnsupportedLinks, iherbSearchUrl, describeAmount, 
 import { compressPhoto, isSafePhoto } from "./photo.js";
 import { vapidPublicKey } from "./config.js";
 import { parseShot, photoRect, matchProduct } from "./shot.js";
+import { zoneLabel } from "./tz.js";
+import { packList, MAX_TRIP_DAYS } from "./travel.js";
+import { againMinutes } from "./reminders.js";
 import { mealOfKey, dayStats, dayLevel, streak, weekRates, productConsistency, monthGrid } from "./history.js";
 import {
   defaultPlan, validPlan, methodIndexOf, nextCycle, dailyUse, remaining, cycleStatus, itemsFromPicks, defaultPicks,
@@ -238,15 +241,47 @@ async function setStatuses(keys, status) {
     await batch.commit();
     historyState.loadedAt = 0;
     if (entries.length > 1 && status === "TAKEN") toast(`${entries.length}개를 완료했어요.`);
-  } catch (err) { fail(err); }
+    return true;
+  } catch (err) { fail(err); return false; }
 }
 function setStatus(key, status) { return setStatuses([key], status); }
+
+// Opened from a notification: "먹었어요" marks that meal, a stock notice opens 곧 떨어지는 제품.
+// Waits until everything a dose touches (schedule, logs, names, whose stock) has loaded.
+let fromNotification = null;
+function readNotificationLink() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("take") && !q.has("tab")) return;
+  fromNotification = { take: q.has("take") ? { meal: q.get("take"), day: Number(q.get("day")) } : null, tab: q.get("tab") || "" };
+  q.delete("take"); q.delete("day"); q.delete("tab");
+  history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : ""));
+}
+async function runFromNotification() {
+  if (!fromNotification || !state.user) return;
+  if (!state.itemsLoaded || !state.cycleLoaded || !state.logsLoaded || !state.familyLoaded || !state.inventoryLoaded || !state.products.length || !state.settings) return;
+  const { take, tab } = fromNotification;
+  fromNotification = null;
+  if (tab === "low") {
+    switchTab("me");
+    const d = document.querySelector("[data-me-fold='low']");
+    if (d) { d.open = true; d.scrollIntoView({ block: "start" }); }
+    return;
+  }
+  if (!take || !MEALS.some((m) => m.key === take.meal)) return;
+  switchTab("today");
+  const label = mealLabel(take.meal);
+  // Yesterday's notification must not mark today's doses.
+  if (take.day !== epochDay()) { toast(`지난 날짜의 ${label} 알림이에요. 오늘 것은 여기서 눌러주세요.`); return; }
+  const n = todayEntries().filter((e) => e.status === "PENDING" && e.meal === take.meal).length;
+  if (!n) { toast(`${label} 영양제는 이미 다 챙겼어요.`); return; }
+  if (await takePending(take.meal)) toast(`${label} 영양제 ${n}개를 먹은 걸로 표시했어요.`);
+}
 
 function takePending(sectionKey) {
   const keys = todayEntries()
     .filter((e) => e.status === "PENDING" && (!sectionKey || e.meal === sectionKey))
     .map((e) => e.key);
-  if (keys.length) setStatuses(keys, "TAKEN");
+  return keys.length ? setStatuses(keys, "TAKEN") : false;
 }
 
 // ---------- 자동모드 ----------
@@ -267,8 +302,10 @@ function syncTimeZone() {
   if (!state.user || !state.settings || tzWriting) return;
   const tz = deviceTimeZone();
   if (!tz || tz === state.settings.tz) return;
+  const moved = !!state.settings.tz;
   tzWriting = true;
   setDoc(settingsRef(), { tz, updatedAt: serverTimestamp() }, { merge: true })
+    .then(() => { if (moved) toast(`알림 시간을 ${zoneLabel(tz)} 기준으로 맞췄어요.`); })
     .catch((e) => console.warn(e))
     .finally(() => { tzWriting = false; });
 }
@@ -2288,6 +2325,79 @@ function renderNotify() {
   $("#notifyState").textContent = on
     ? `켜짐 — ${push ? "앱을 닫아도 " : "앱이 열려 있을 때 "}아침 ${fmtTime(t.morning)} · 점심 ${fmtTime(t.lunch)} · 저녁 ${fmtTime(t.dinner)}에 아직 안 먹은 게 있으면 알려드려요.`
     : (isIos() && !isStandalone() ? "꺼짐 — 아이폰은 홈 화면에 추가한 앱에서 켤 수 있어요." : "꺼짐");
+  // Both are sent by the server, so they only apply when background push is on.
+  $("#notifyOpts").hidden = !push;
+  const again = againMinutes(state.settings);
+  document.querySelectorAll("[data-again]").forEach((b) => b.classList.toggle("on", Number(b.dataset.again) === again));
+  $("#lowAlert").checked = !(state.settings && state.settings.lowAlert === false);
+  const tz = state.settings && state.settings.tz;
+  $("#tzLine").textContent = tz ? `지금 기준: ${zoneLabel(tz)} 시간. 해외에 가면 앱을 열 때 자동으로 바뀌어요.` : "";
+}
+async function saveNotifyOption(data, msg) {
+  try { await setDoc(settingsRef(), { ...data, updatedAt: serverTimestamp() }, { merge: true }); toast(msg); }
+  catch (e) { fail(e); renderNotify(); }
+}
+
+// ---------- 여행 준비 ----------
+let trip = null;
+const dayInput = (day) => new Date(day * 86400000).toISOString().slice(0, 10);
+const inputDay = (v) => { const t = Date.parse(v + "T00:00:00Z"); return Number.isFinite(t) ? Math.floor(t / 86400000) : null; };
+const shortDay = (day) => { const d = new Date(day * 86400000); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+function openTrip() {
+  const today = epochDay();
+  if (!trip || trip.start < today) trip = { start: today + 1, end: today + 4, packed: new Set() };
+  openSheet("여행 준비", `<p class="hint">여행 기간에 먹을 만큼 계산해 드려요. 요일별로 먹는 것도 맞춰서 세요.</p>
+    <div class="trip-dates"><label class="field"><span>출발하는 날</span><input type="date" id="tripStart" min="${dayInput(today)}" value="${dayInput(trip.start)}"></label>
+      <label class="field"><span>돌아오는 날</span><input type="date" id="tripEnd" min="${dayInput(today)}" value="${dayInput(trip.end)}"></label></div>
+    <div id="tripList"></div>`);
+  renderTrip();
+}
+function tripRows() {
+  const times = mealTimes(state.settings);
+  const named = (list) => list.map((e) => ({ ...e, name: entryName(e) }));
+  return packList({
+    start: trip.start, end: trip.end, today: epochDay(), counts: state.inventory,
+    entriesFor: (day) => named(dayEntries({ cycle: state.cycle, extras: state.items, day, times })),
+    pendingToday: named(todayEntries().filter((e) => e.status === "PENDING"))
+  });
+}
+function renderTrip() {
+  const box = $("#tripList");
+  if (!box || !trip) return;
+  const n = trip.end - trip.start + 1;
+  if (!(n >= 1)) { box.innerHTML = `<p class="mc-note">돌아오는 날을 출발하는 날 뒤로 골라주세요.</p>`; return; }
+  if (n > MAX_TRIP_DAYS) { box.innerHTML = `<p class="mc-note">${MAX_TRIP_DAYS}일까지 계산할 수 있어요.</p>`; return; }
+  const rows = tripRows();
+  if (!rows.length) { box.innerHTML = `<p class="mc-note">이 기간에 먹을 영양제가 없어요.</p>`; return; }
+  const short = rows.filter((r) => r.short > 0).length;
+  box.innerHTML = `<div class="trip-sum"><strong>${n}일 치 · ${rows.length}가지</strong>${short ? `<span class="chip low">${short}가지 모자라요</span>` : `<span class="chip taken">재고로 충분해요</span>`}</div>
+    ${rows.map((r) => `<div class="trip-row${trip.packed.has(r.key) ? " packed" : ""}">
+      <label><input type="checkbox" data-trip-pack="${esc(r.key)}"${trip.packed.has(r.key) ? " checked" : ""}><span class="opt-name">${esc(r.name)}</span><strong>${fmtNum(r.need)}개</strong></label>
+      ${r.short > 0 ? `<div class="trip-short">출발할 때 남는 재고 ${fmtNum(r.left)}개 · ${fmtNum(r.short)}개 부족 ${r.productId ? iherbLinkFor(r.productId) : ""}</div>` : ""}</div>`).join("")}
+    ${state.family ? `<p class="hint">재고는 Family가 함께 쓰는 숫자예요. 가족이 먹을 양은 빼지 않았어요.</p>` : ""}
+    <div class="sheet-actions"><button type="button" class="btn-secondary" id="tripCopy">목록 복사하기</button><button type="button" class="btn-primary" data-close-sheet>닫기</button></div>`;
+}
+function handleTripChange(t) {
+  if (!trip) return false;
+  if (t.dataset.tripPack) {
+    if (t.checked) trip.packed.add(t.dataset.tripPack); else trip.packed.delete(t.dataset.tripPack);
+    t.closest(".trip-row").classList.toggle("packed", t.checked);
+    return true;
+  }
+  if (t.id !== "tripStart" && t.id !== "tripEnd") return false;
+  const day = inputDay(t.value);
+  if (day === null) return true;
+  if (t.id === "tripStart") {
+    const len = trip.end - trip.start;
+    trip.start = Math.max(epochDay(), day);
+    if (trip.end < trip.start) { trip.end = trip.start + Math.max(0, len); $("#tripEnd").value = dayInput(trip.end); }
+  } else trip.end = day;
+  renderTrip();
+  return true;
+}
+function copyTrip() {
+  const rows = tripRows();
+  return copyText(`여행 영양제 (${shortDay(trip.start)}~${shortDay(trip.end)})\n` + rows.map((r) => `- ${r.name} ${fmtNum(r.need)}개`).join("\n"), "목록을 복사했어요.");
 }
 
 const TABS = ["today", "rotation", "extras", "inventory", "me", "products"];
@@ -2314,6 +2424,7 @@ function renderAll() {
   publishStatus();
   if (admin) renderAdmin();
   renderMe();
+  runFromNotification();
 }
 
 // Phone back key: each tab change and each open sheet is a history entry, so
@@ -2878,6 +2989,14 @@ function wire() {
   });
   $("#extraAdd").addEventListener("click", openProductPicker);
   $("#invRestock").addEventListener("click", () => openRestockSheet());
+  $("#tripOpen").addEventListener("click", openTrip);
+  $("#notifyOpts").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-again]");
+    if (!b) return;
+    const n = Number(b.dataset.again);
+    saveNotifyOption({ remindAgain: n }, n ? `안 먹은 게 있으면 ${n === 60 ? "1시간" : n + "분"} 뒤에 한 번 더 알려드릴게요.` : "한 번 더 알림을 껐어요.");
+  });
+  $("#sheetBody").addEventListener("click", (e) => { if (e.target.id === "tripCopy") copyTrip(); });
   // Stop listening first, or the listeners fire permission errors once auth is gone.
   $("#logout").addEventListener("click", () => { unsubscribeAll(); logOut(); });
   $("#productSearch").addEventListener("input", (e) => { state.productQuery = e.target.value; renderProducts(); });
@@ -2974,7 +3093,8 @@ function wire() {
 
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (handleEditorChange(t) || handleRestockChange(t)) return;
+    if (handleEditorChange(t) || handleRestockChange(t) || handleTripChange(t)) return;
+    if (t.id === "lowAlert") { saveNotifyOption({ lowAlert: t.checked }, t.checked ? "재고가 줄면 알려드릴게요." : "재고 알림을 껐어요."); return; }
     // 세트 추가 sheet: picking a numbered combination checks exactly that group (plus 항상 같이).
     if (t.name === "setOpt" && t.closest("#setAddForm")) {
       const n = parseInt(t.value, 10);
@@ -3038,6 +3158,12 @@ function boot() {
     switchTab(state.tab, { fromHistory: navStarted });
     if (!navStarted) { history.replaceState({ tab: state.tab }, ""); navStarted = true; }
     subscribe(user.uid);
+  });
+  readNotificationLink();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
+    if (!e.data || e.data.type !== "notification") return;
+    fromNotification = { take: e.data.take || null, tab: e.data.tab || "" };
+    runFromNotification();
   });
   setInterval(checkReminders, 20000);
   setInterval(() => { if (state.user) { renderHeader(); renderToday(); runAutoFill(); } }, 60000);

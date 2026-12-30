@@ -260,14 +260,17 @@ function settingsRef() { return doc(db, "users", state.user.uid, "meta", "settin
 function deviceTimeZone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
 }
-let tzSyncing = "";
+// Checked when the app opens and each time it comes back to the screen (not on every
+// settings update, so two phones in different zones don't keep overwriting each other).
+let tzWriting = false, tzChecked = false;
 function syncTimeZone() {
-  if (!state.user || !state.settings) return;
+  if (!state.user || !state.settings || tzWriting) return;
   const tz = deviceTimeZone();
-  if (!tz || tz === state.settings.tz || tz === tzSyncing) return;
-  tzSyncing = tz;
+  if (!tz || tz === state.settings.tz) return;
+  tzWriting = true;
   setDoc(settingsRef(), { tz, updatedAt: serverTimestamp() }, { merge: true })
-    .catch((e) => { tzSyncing = ""; console.warn(e); });
+    .catch((e) => console.warn(e))
+    .finally(() => { tzWriting = false; });
 }
 
 function renderAutoToggle() {
@@ -2739,7 +2742,7 @@ function subscribe(uid) {
   const today = epochDay();
   unsubs.push(onSnapshot(doc(db, "users", uid, "meta", "settings"), (s) => {
     state.settings = s.exists() ? s.data() : {};
-    syncTimeZone();
+    if (!tzChecked) { tzChecked = true; syncTimeZone(); }
     renderAutoToggle();
     renderAll();
     runAutoFill();
@@ -2828,6 +2831,7 @@ async function migrateStock() {
 }
 
 function unsubscribeAll() {
+  tzChecked = false;
   unsubs.forEach((u) => u());
   unsubs = [];
   famUnsubs.forEach((u) => u());

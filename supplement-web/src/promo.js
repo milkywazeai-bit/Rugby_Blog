@@ -81,7 +81,13 @@ export function endText(c) {
   const d = new Date(c.ends * 864e5);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일까지`;
 }
-// iHerb applies ?pcode= to the cart by itself. Short links and codes that only work in the app stay as they are.
+// "31일까지" in the posts often means the small hours of the 31st (NYPRE30: iHerb's cart said "몇 시간 뒤 종료" on the 30th).
+export function endNote(c, day) {
+  if (typeof c.ends !== "number") return "";
+  if (c.ends <= day) return "마감일 · 이미 끝났을 수 있어요";
+  return c.ends - day === 1 ? "오늘 밤에 끝날 수 있어요" : "";
+}
+// iHerb applies ?pcode= to the cart by itself (seen working 2026-12-30). Short links and codes that only work in the app stay as they are.
 export function withPromo(url, promo) {
   if (!promo || promo.appOnly || !/^[A-Z0-9]{4,20}$/.test(promo.code)) return url;
   try {

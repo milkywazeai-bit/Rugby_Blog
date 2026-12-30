@@ -157,7 +157,7 @@ const all = [
     await tab("inventory"); await page.waitForSelector(".promo-card");
     const s = await text("#promoCard");
     check("shown as a per-product ceiling, never as a flat discount", s.includes("제품마다 다름 · 최대 30%") && s.includes("적용 안 되는 제품도 많아요") && !s.includes("GONE40"), s);
-    check("compares with the past year and warns it is ending", s.includes("최근 1년 중 가장 높아요") && s.includes("곧 마감"), s);
+    check("compares with the past year and warns it is ending", s.includes("최근 1년 중 가장 높아요") && s.includes("오늘 밤에 끝날 수 있어요"), s);
     await page.click("#promoSoon summary");
     check("lists what runs out within a month", (await page.$$("#promoSoon .promo-row")).length === 1 && (await text("#promoSoon")).includes("오메가3") && (await text("#promoSoon")).includes("5일 치"), await text("#promoSoon"));
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});

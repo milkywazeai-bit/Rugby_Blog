@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePromoPost, parsePromoFeed, mergePromos, currentPromo, isActive, promoGrade, withPromo, endText } from "../src/promo.js";
+import { parsePromoPost, parsePromoFeed, mergePromos, currentPromo, isActive, promoGrade, withPromo, endText, endNote } from "../src/promo.js";
 
 const D = (y, m, d) => Date.UTC(y, m - 1, d) / 864e5;
 const post = (title, text, y, m, d) => parsePromoPost({ title, text, link: "https://blog.naver.com/x/1", postedMs: Date.UTC(y, m - 1, d, 3) });
@@ -40,6 +40,11 @@ test("grade compares ceilings over a year; merging keeps one per post", () => {
   assert.equal(promoGrade([...past, c("N", 20, 60, 65)], c("N", 20, 60, 65), 60), "usual");
   assert.equal(mergePromos([c("A", 20, 1, 2)], [c("A", 20, 1, 3), c("B", 20, 5, 6)], 10).map((x) => x.code + x.ends).join(), "B6,A3");
   assert.equal(endText(c("A", 20, 1, D(2026, 12, 31))), "12월 31일까지");
+});
+
+test("warns the evening before, and on the last day that it may be over", () => {
+  assert.deepEqual([98, 99, 100].map((day) => endNote(c("A", 20, 90, 100), day)), ["", "오늘 밤에 끝날 수 있어요", "마감일 · 이미 끝났을 수 있어요"]);
+  assert.equal(endNote(c("A", 20, 90, null), 90), "");
 });
 
 test("the code goes on iHerb links only", () => {

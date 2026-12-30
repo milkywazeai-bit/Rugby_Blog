@@ -12,7 +12,7 @@ import { parseShot, photoRect, matchProduct } from "./shot.js";
 import { zoneLabel, zoneName } from "./tz.js";
 import { packList, MAX_TRIP_DAYS } from "./travel.js";
 import { againMinutes } from "./reminders.js";
-import { currentPromo, promoGrade, GRADE_TEXT, endText, withPromo } from "./promo.js";
+import { currentPromo, promoGrade, GRADE_TEXT, endText, endNote, withPromo } from "./promo.js";
 import { mealOfKey, dayStats, dayLevel, streak, weekRates, productConsistency, monthGrid } from "./history.js";
 import {
   defaultPlan, validPlan, methodIndexOf, nextCycle, dailyUse, remaining, cycleStatus, itemsFromPicks, defaultPicks,
@@ -2374,13 +2374,13 @@ function renderPromo() {
     return;
   }
   const grade = promoGrade(state.promos, p, day);
-  const last = typeof p.ends === "number" && p.ends - day <= 1;
+  const last = endNote(p, day);
   const soon = inventoryRows().filter((r) => !r.ahead && r.days !== null && r.days < PROMO_SOON && productById(r.pid));
   const facts = [endText(p), p.minWon ? `${p.minWon / 10000}만원 이상` : "", p.appOnly ? "아이허브 앱에서만" : ""].filter(Boolean).join(" · ");
   const source = /^https:\/\/blog\.naver\.com\//.test(p.link || "") ? ` <a class="iherb-link" href="${esc(p.link)}" target="_blank" rel="noopener">출처</a>` : "";
   box.innerHTML = `<div class="promo-card"><div class="promo-top"><div><strong>아이허브 할인 코드</strong><span class="promo-max">제품마다 다름 · 최대 ${p.percent}%</span><span class="promo-facts">${esc(facts)}</span></div>
       <button type="button" class="promo-code" id="promoCopy" aria-label="코드 복사">${esc(p.code)}<small>복사</small></button></div>
-    <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">곧 마감 · 새벽에 끝날 수 있어요</span>` : ""}</div>
+    <div class="promo-chips">${GRADE_TEXT[grade] ? `<span class="chip taken">${GRADE_TEXT[grade]}</span>` : ""}${last ? `<span class="chip low">${last}</span>` : ""}</div>
     ${soon.length ? `<details id="promoSoon"${promoOpen ? " open" : ""}><summary>곧 살 제품 <b>${soon.length}개</b> 실제 할인 확인하기<span class="fold-icon" aria-hidden="true"></span></summary>
       ${soon.map((r) => `<div class="promo-row"><span class="opt-name">${esc(productById(r.pid).name)}</span><span class="promo-days">약 ${r.days}일 치</span>${iherbLinkFor(r.pid)}</div>`).join("")}</details>` : ""}
     <p class="fine">제품마다 할인율이 다르고 적용 안 되는 제품도 많아요. ${p.appOnly ? "아이허브 앱에서 코드를 넣고" : "앱 안의 아이허브 링크로 열면 코드가 같이 넘어가니,"} 장바구니에서 실제 가격을 확인하세요.${source}</p></div>`;

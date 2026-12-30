@@ -592,10 +592,6 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 :root.narrow .brand-logo{width:46px;height:46px;border-radius:13px}
 :root.narrow .brand h1.brand-name{font-size:1.3rem}
 :root.narrow .shell{padding-left:14px;padding-right:14px}
-:root.narrow .item:has(.item-actions){flex-wrap:wrap}
-:root.narrow .item>.item-actions{flex-basis:100%}
-:root.narrow .item-actions .btn-take{flex:2}
-:root.narrow .item-actions .btn-skip{flex:1}
 .date.zone{font-size:.72rem;opacity:.85;margin-top:1px}
 .chip.meal{margin-top:0}
 .promo-card{background:var(--surface);border:1.5px solid var(--accent);border-radius:var(--radius-card);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
@@ -622,3 +618,11 @@ details[open] > summary .fold-icon{transform:rotate(-135deg) translateY(-1px)}
 .promo-go span{display:block;font-size:.76rem;color:var(--ink-muted);line-height:1.45}
 .promo-go .promo-need{color:var(--accent);font-weight:600}
 .promo-slim .promo-code{padding:6px 10px;font-size:.86rem}
+/* today's cards: the name gets the whole first line, the buttons sit beside the details below it */
+.item.dose{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.dose .item-pic{grid-row:1/3}
+.dose .item-body{display:contents}
+.dose .item-name{grid-column:2/4;align-self:end;font-size:1rem}
+.dose .item-meta{gap:5px 8px;font-size:.82rem;font-family:var(--font-body)}
+.dose .item-meta strong{color:var(--ink);font-weight:600}
+.dose>.chip{justify-self:end}

@@ -255,13 +255,27 @@ const all = [
         const name = document.querySelector(".brand-name span:last-child"), item = document.querySelector("[data-take='ex-i3']").closest(".item");
         return { oneLine: name.getClientRects().length === 1 && name.offsetHeight < parseFloat(getComputedStyle(name).fontSize) * 1.6,
           clear: name.getBoundingClientRect().right <= document.querySelector(".top-right").getBoundingClientRect().left,
-          fits: document.documentElement.scrollWidth <= innerWidth, h: item.offsetHeight, body: item.querySelector(".item-body").offsetWidth };
+          fits: document.documentElement.scrollWidth <= innerWidth, h: item.offsetHeight, name: item.querySelector(".item-name").offsetWidth,
+          beside: item.querySelector(".item-actions").getBoundingClientRect().top < item.querySelector(".item-meta").getBoundingClientRect().bottom };
       });
-      check(`${width}px: the name stays on one line, nothing overflows, cards stay compact`, m.oneLine && m.clear && m.fits && m.h < 175 && m.body >= 100, JSON.stringify(m));
+      check(`${width}px: the name stays on one line, nothing overflows, cards stay compact`, m.oneLine && m.clear && m.fits && m.h < 125 && m.name >= 190 && m.beside, JSON.stringify(m));
       await shot("narrow-" + width);
       for (const k of ["rotation", "extras", "inventory", "me"]) { await tab(k); check(`${width}px: ${k} fits`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
       await tab("today");
     }
+  }, { timezoneId: "Asia/Seoul" }],
+  // The names from a real morning, at a common phone width: each on one line.
+  ["names", async ({ page, check, login, seed, shot }) => {
+    const me = await login(); await seed();
+    const names = ["Advanced B Complex", "NMN 프로 1000", "완전 활성 엽산 800", "비타민D3 + K2(MK-7)", "Brocco-Glutathione"];
+    for (const [i, name] of names.entries()) { await put(`users/${me}/items/n${i}`, { name, productId: "n" + i, perDose: 1 + (i === 1), meals: ["morning"], days: EVERY, createdDay: 1 }); await put(`users/${me}/inventory/n${i}`, { count: i === 1 ? 10 : 321 }); }
+    await page.setViewportSize({ width: 384, height: 830 });
+    await page.waitForSelector("[data-take='ex-n4']");
+    await page.waitForFunction(() => (document.querySelector("#todayList").textContent.match(/재고 321/g) || []).length === 4);
+    const rows = await page.evaluate(() => [...document.querySelectorAll(".item.dose")].map((i) => { const n = i.querySelector(".item-name"); return { t: n.textContent, lines: Math.round(n.offsetHeight / (parseFloat(getComputedStyle(n).fontSize) * 1.3)), h: i.offsetHeight }; }));
+    check("each name on one line, cards under 100px", rows.length === 7 && rows.every((r) => r.lines === 1 && r.h < 100), JSON.stringify(rows));
+    await page.click("[data-take='ex-n0']"); await page.waitForSelector("[data-undo='ex-n0']");
+    await shot("names");
   }, { timezoneId: "Asia/Seoul" }],
   ["health", async ({ page, check, text, login, seed }) => {
     const me = await login(HEALTH); await seed();

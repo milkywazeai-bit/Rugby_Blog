@@ -191,17 +191,17 @@ function renderToday() {
       const dl = left === null ? null : daysLeft(Math.max(0, left), use[e.productId]);
       const tag = e.kind === "cycle" ? `사이클 ${code}` : KIND_TAG[e.kind];
       const memo = it && it.memo ? it.memo : "";
-      const when = memo || `${mealLabel(e.meal)} 먹고`;
+      const when = memo || "식후"; // the section above already says which meal
       const stock = left === null ? "" : `<span class="chip ${dl !== null && dl < 10 ? "low" : "stock"}">재고 ${Math.max(0, left)}</span>`;
       let actions;
       if (e.status === "TAKEN") actions = `<button class="chip taken" data-undo="${esc(e.key)}" title="되돌리기">완료 ✓</button>`;
       else if (e.status === "SKIPPED") actions = `<button class="chip skipped" data-undo="${esc(e.key)}" title="되돌리기">건너뜀</button>`;
       else actions = `<div class="item-actions"><button class="btn-take" data-take="${esc(e.key)}">완료</button><button class="btn-skip" data-skip="${esc(e.key)}">건너뛰기</button></div>`;
-      html += `<div class="item${e.status !== "PENDING" ? " done" : ""}">
+      html += `<div class="item dose${e.status !== "PENDING" ? " done" : ""}">
         <div class="item-pic">${thumbHtml(name, photo)}${p ? iherbLinkFor(p.id) : ""}</div>
         <div class="item-body">
           <span class="item-name">${esc(name)}</span>
-          <span class="item-meta"><span class="chip kind ${e.kind}">${esc(tag)}</span><span>${esc(when)}</span><span>${fmtNum(e.amount)}${esc(unitOf(e.productId))}</span>${stock}</span>
+          <span class="item-meta"><span>${esc(when)} <strong>${fmtNum(e.amount)}${esc(unitOf(e.productId))}</strong></span>${stock}${e.kind === "extra" ? "" : `<span class="chip kind ${e.kind}">${esc(tag)}</span>`}</span>
         </div>
         ${actions}
       </div>`;

@@ -157,6 +157,7 @@ const all = [
     const me = await login();
     const setting = async (k) => { const f = (await get(`users/${me}/meta/settings`)).fields?.[k]; return f && Object.values(f)[0]; };
     check("the phone's zone is saved at first sign-in", (await until(() => setting("tz"), "Europe/Paris")) === "Europe/Paris");
+    check("the header says whose time it is", (await text("#zoneLabel")) === "파리 시간 기준", await text("#zoneLabel"));
     check("without announcing it", !(await page.evaluate(() => window.__toasts.some((x) => x.includes("기준으로")))));
     await put(`users/${me}/meta/settings`, { tz: "Asia/Seoul" }); // as if last opened at home
     await page.waitForTimeout(500);
@@ -193,7 +194,7 @@ const all = [
       for (const k of ["rotation", "extras", "inventory", "me"]) { await tab(k); check(`${width}px: ${k} fits`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
       await tab("today");
     }
-  }],
+  }, { timezoneId: "Asia/Seoul" }],
   ["health", async ({ page, check, text, login, seed }) => {
     const me = await login(HEALTH); await seed();
     await page.click("[data-ci-cond='4']");

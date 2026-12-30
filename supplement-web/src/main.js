@@ -9,7 +9,7 @@ import { parseIherbLinks, findUnsupportedLinks, iherbSearchUrl, describeAmount, 
 import { compressPhoto, isSafePhoto } from "./photo.js";
 import { vapidPublicKey } from "./config.js";
 import { parseShot, photoRect, matchProduct } from "./shot.js";
-import { zoneLabel } from "./tz.js";
+import { zoneLabel, zoneName } from "./tz.js";
 import { packList, MAX_TRIP_DAYS } from "./travel.js";
 import { againMinutes } from "./reminders.js";
 import { mealOfKey, dayStats, dayLevel, streak, weekRates, productConsistency, monthGrid } from "./history.js";
@@ -146,6 +146,8 @@ function fmtNum(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
 function renderHeader() {
   const d = new Date();
   $("#todayLabel").textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 · ${"일월화수목금토"[d.getDay()]}요일`;
+  const zone = deviceTimeZone();
+  $("#zoneLabel").textContent = zone ? `${zoneName(zone)} 시간 기준` : "";
   const list = todayEntries();
   const done = list.filter((e) => e.status === "TAKEN").length;
   const rate = list.length ? done / list.length : 0;
